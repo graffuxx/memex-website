@@ -16,11 +16,10 @@ export default async function WithdrawalPage({searchParams}:{searchParams:Promis
    <h2>Widerrufsbelehrung</h2>
    {withdrawalNotice.map(paragraph=><p key={paragraph}>{paragraph}</p>)}
    <p>{OPENED_BOOSTER_POLICY}</p>
-   <address>
-    {SUPPORTER_SELLER.name}<br/>
-    {SUPPORTER_SELLER.address}<br/>
-    <a href={'mailto:'+SUPPORTER_SELLER.email}>{SUPPORTER_SELLER.email}</a>
-   </address>
+   <p className="withdrawal-provider">
+    <strong>{SUPPORTER_SELLER.brand}</strong>{' · '}{SUPPORTER_SELLER.country}
+    {' · '}<a href="/impressum">Impressum</a>
+   </p>
    <details>
     <summary>Muster-Widerrufsformular</summary>
     {examples.map(line=><p key={line}>{line}</p>)}

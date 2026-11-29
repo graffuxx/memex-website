@@ -1,9 +1,11 @@
 const sellerBrand='TAECTRA';
 const sellerProprietor='Jan Ritter';
-const sellerAddress=['Collenburger Str. 7','24960 Glücksburg','Deutschland'];
+const sellerCountry='Deutschland';
+const sellerAddress=['Collenburger Str. 7','24960 Glücksburg',sellerCountry];
 
 export const SUPPORTER_SELLER = {
  brand:sellerBrand,
+ country:sellerCountry,
  proprietor:sellerProprietor,
  name:sellerBrand+', Inh. '+sellerProprietor,
  address:sellerAddress.join(', '),

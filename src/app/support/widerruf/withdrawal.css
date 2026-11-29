@@ -26,7 +26,7 @@
 }
 .supporter-withdrawal h2 { margin-top: 2rem; }
 .supporter-withdrawal p { line-height: 1.55; }
-.supporter-withdrawal address { margin-block: 1rem; }
+.supporter-withdrawal .withdrawal-provider { margin-block: 1rem; }
 .supporter-withdrawal summary { cursor: pointer; }
 .supporter-withdrawal .button { justify-self: start; }
 .supporter-withdrawal pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
