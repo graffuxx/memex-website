@@ -1,0 +1,32 @@
+.supporter-withdrawal {
+ max-width: 760px;
+ margin-inline: auto;
+ color: #f5edff;
+}
+.supporter-withdrawal form,
+.supporter-withdrawal-receipt {
+ display: grid;
+ gap: 14px;
+ padding: clamp(18px, 4vw, 30px);
+ border: 1px solid #594075;
+ border-radius: 16px;
+ background: #18112e;
+}
+.supporter-withdrawal label {
+ display: grid;
+ gap: 6px;
+}
+.supporter-withdrawal input {
+ width: 100%;
+ padding: 10px 12px;
+ border: 1px solid #8c74a8;
+ border-radius: 8px;
+ background: #100a1f;
+ color: #fff;
+}
+.supporter-withdrawal h2 { margin-top: 2rem; }
+.supporter-withdrawal p { line-height: 1.55; }
+.supporter-withdrawal address { margin-block: 1rem; }
+.supporter-withdrawal summary { cursor: pointer; }
+.supporter-withdrawal .button { justify-self: start; }
+.supporter-withdrawal pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }

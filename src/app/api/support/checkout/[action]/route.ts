@@ -13,6 +13,6 @@ export async function GET(req:Request,{params}:Context) {
 
 export async function POST(req:Request,{params}:Context) {
   const {action}=await params;
-  if(action!=='create'&&action!=='capture'&&action!=='webhook')return new Response(null,{status:405});
+  if(action!=='create'&&action!=='capture'&&action!=='webhook'&&action!=='withdraw')return new Response(null,{status:405});
   return createPaymentHandler81({env:(name:string)=>process.env[name],product:'supporter'})(req,action);
 }

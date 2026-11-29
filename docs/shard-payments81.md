@@ -63,8 +63,8 @@ checkout. Merchant disclosures and live webhook configuration are still pending.
 ## Supporter checkout test
 
 Support the Duelverse lives at `/support`. It uses the same PayPal order and
-receipt verification as Shards with separate supporter orders. The Supporter
-handler is sandbox-only, even when the Shard handler is configured for live.
+receipt verification as Shards with separate supporter orders and an independent
+payment mode. The Shard settings do not enable Supporter purchasing.
 
 For an isolated preview, apply `202611280006_supporter_sandbox.sql` and
 `202611280007_supporter_cash_cow.sql` with the base migrations to the test database. Set `DV_SUPPORTER_SANDBOX_ENABLED=true`,
@@ -79,8 +79,30 @@ production game database. Keep the preview settings separate from production.
 Once a sandbox receipt is verified, the database appends the approved Alpha
 boosters and unlocks the pack's portrait, title and any exclusive sticker in one transaction. A repeat
 capture check returns the same rewards. The optional `/api/support/checkout/webhook`
-accepts verified sandbox completion events. Production payment and refund support
-are outside this sandbox implementation.
+accepts verified completion events. The test case uses the isolated database.
+
+## Supporter live settings
+
+Apply the two Supporter migrations above, `202611290001_supporter_live.sql`, and
+`202611290002_supporter_withdrawal.sql` to the production game database. Use `DV_SUPPORTER_PAYMENT_MODE=live` with
+the production Supabase connection and PayPal live client credentials.
+Set `PAYPAL_MERCHANT_ID` to the recipient of the live payments. Register
+`https://www.memexduelverse.com/api/support/checkout/webhook` for
+`PAYMENT.CAPTURE.COMPLETED` in the same live PayPal app and store its ID as
+`PAYPAL_SUPPORTER_WEBHOOK_ID`. The Shards webhook has its own ID and URL.
+
+Set `SUPPORTER_RESEND_API_KEY` to a sending-only domain key and
+`SUPPORTER_MAIL_FROM` to a sender on that verified domain. Purchases include
+an email with the summary and the withdrawal information. The public
+`/support/widerruf` form matches a completed live order against the verified
+account email, persists the withdrawal before emailing the confirmation, and
+copies it to the merchant contact. Failed sends can be retried on the same order.
+
+Enable new sales with `DV_SUPPORTER_LIVE_ENABLED=true` after merchant setup
+and checkout disclosures are complete. Removing that setting pauses new orders
+while existing orders remain recoverable. Do not use the public sandbox
+Supabase settings on the production site. Refunds are handled by the merchant
+in PayPal. Supporter rewards are not automatically revoked.
 
 `tests/supporter-payments.test.mjs` exercises all four packages with simulated
 provider responses and the actual database migrations. It does not make an

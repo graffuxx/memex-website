@@ -1,15 +1,18 @@
 import {SHARD_PACKS81,shardPack81,moneyCents81} from '../../public/game/platform/shard-packs81.mjs';
 import {SUPPORTER_PACKS,supporterPack} from '../../public/game/platform/supporter-packs.mjs';
+import {SUPPORTER_SELLER,withdrawalNoticeText} from '../../public/game/platform/supporter-withdrawal.mjs';
+import {sendSupporterMail,supporterMailConfigured} from './supporter-mail.mjs';
 const PRODUCTION_DB='https://vnwvwwukqlbwzqroaqeu.supabase.co';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,PROVIDER_ID=/^[A-Z0-9]{10,40}$/;
 class ShopError extends Error{constructor(status,message){super(message);this.status=status;}}
 const fail=(status,message)=>{throw new ShopError(status,message);};
 export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  const support=product==='supporter';
- const mode=!support&&(env('DV_SHARD_PAYMENT_MODE')||env('PAYPAL_ENV'))==='live'?'live':'sandbox';
+ const mode=(support?env('DV_SUPPORTER_PAYMENT_MODE'):(env('DV_SHARD_PAYMENT_MODE')||env('PAYPAL_ENV')))==='live'?'live':'sandbox';
+ const supportSandbox=support&&mode==='sandbox';
  const base=mode==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com';
- const supabase=support?env('DV_SUPPORTER_SANDBOX_DB_URL')?.replace(/\/$/,''):(env('SUPABASE_URL')||PRODUCTION_DB);
- const key=support?env('DV_SUPPORTER_SANDBOX_DB_KEY'):env('SUPABASE_SERVICE_ROLE_KEY');
+ const supabase=(supportSandbox?env('DV_SUPPORTER_SANDBOX_DB_URL'):(env('SUPABASE_URL')||PRODUCTION_DB))?.replace(/\/$/,'');
+ const key=supportSandbox?env('DV_SUPPORTER_SANDBOX_DB_KEY'):env('SUPABASE_SERVICE_ROLE_KEY');
  const testUser=env(support?'DV_SUPPORTER_SANDBOX_USER_ID':'DV_SHARD_SANDBOX_USER_ID');
  const ordersTable=support?'dv_supporter_orders':'dv_shard_orders81';
  const packs=support?SUPPORTER_PACKS:SHARD_PACKS81;
@@ -17,9 +20,13 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  const calls=support
   ?{prepare:'dv_prepare_supporter_order',attach:'dv_attach_supporter_order',complete:'dv_complete_supporter_order'}
   :{prepare:'dv_prepare_shard_order81',attach:'dv_attach_paypal_order81',complete:'dv_complete_shard_order81'};
- const credential=name=>mode==='sandbox'?env('PAYPAL_SANDBOX_'+name):env('PAYPAL_'+name);
+ const credential=name=>{
+  if(mode==='sandbox')return env('PAYPAL_SANDBOX_'+name);
+  if(support&&name==='WEBHOOK_ID')return env('PAYPAL_SUPPORTER_WEBHOOK_ID');
+  return env('PAYPAL_'+name);
+ };
  const isolated=()=>{
-  if(!support)return true;
+  if(!supportSandbox)return true;
   try{
    const db=new URL(supabase);
    return db.protocol==='https:'&&!db.username&&!db.password&&db.pathname==='/'&&!db.search&&!db.hash
@@ -27,8 +34,9 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   }catch{return false;}
  };
  const configured=()=>Boolean(key&&isolated()&&credential('CLIENT_ID')&&credential('CLIENT_SECRET')&&credential('MERCHANT_ID'));
- const enabled=()=>env(support?'DV_SUPPORTER_SANDBOX_ENABLED':'DV_SHARD_PAYMENTS_ENABLED')==='true'
-  &&configured()&&(mode==='sandbox'?UUID.test(testUser||''):Boolean(credential('WEBHOOK_ID')));
+ const enabled=()=>env(support?(supportSandbox?'DV_SUPPORTER_SANDBOX_ENABLED':'DV_SUPPORTER_LIVE_ENABLED'):'DV_SHARD_PAYMENTS_ENABLED')==='true'
+  &&configured()&&(mode==='sandbox'?UUID.test(testUser||''):Boolean(credential('WEBHOOK_ID'))&&(!support||supporterMailConfigured(env)));
+ const supporterServiceReady=()=>supportSandbox?enabled():configured()&&Boolean(credential('WEBHOOK_ID'));
  const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  async function json(res){try{return await res.json();}catch{return null;}}
@@ -37,7 +45,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  async function token(){const res=await fetcher(base+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(credential('CLIENT_ID')+':'+credential('CLIENT_SECRET')).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',cache:'no-store'});const data=await json(res);if(!res.ok||typeof data?.access_token!=='string')fail(503,'PayPal is temporarily unavailable. Please retry.');return data.access_token;}
  async function paypal(path,{method='GET',body,requestId}={}){const access=await token(),res=await fetcher(base+path,{method,headers:{Authorization:'Bearer '+access,'Content-Type':'application/json',Prefer:'return=representation',...(requestId?{'PayPal-Request-Id':requestId}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store'});return {ok:res.ok,status:res.status,data:await json(res)};}
  function checkOrigin(req){const origin=req.headers.get('origin'),url=new URL(req.url);if(origin&&origin!==url.origin)fail(403,'This payment request is not allowed.');}
- async function account(req){const bearer=req.headers.get('authorization');if(!bearer?.startsWith('Bearer ')||bearer.length>9000)fail(401,support?'Sign in before testing a supporter package.':'Sign in before buying Shards.');const res=await fetcher(supabase+'/auth/v1/user',{headers:{apikey:key,Authorization:bearer},cache:'no-store'}),user=await json(res);if(!res.ok||!UUID.test(user?.id)||user.is_anonymous||!user.email_confirmed_at)fail(401,support?'Sign in with a verified test account.':'Sign in with a verified email address before buying Shards.');return user.id;}
+ async function account(req){const bearer=req.headers.get('authorization');if(!bearer?.startsWith('Bearer ')||bearer.length>9000)fail(401,support?'Sign in before buying a supporter package.':'Sign in before buying Shards.');const res=await fetcher(supabase+'/auth/v1/user',{headers:{apikey:key,Authorization:bearer},cache:'no-store'}),user=await json(res);if(!res.ok||!UUID.test(user?.id)||user.is_anonymous||!user.email_confirmed_at)fail(401,supportSandbox?'Sign in with a verified test account.':'Sign in with a verified email address before buying Shards.');return user.id;}
  async function input(req){const text=await req.text();if(text.length>5000)fail(413,'Payment request too large.');try{return JSON.parse(text);}catch{fail(400,'Invalid payment request.');}}
  async function load(id,uid){if(!UUID.test(id))fail(400,'Invalid purchase.');const rows=await rest(ordersTable+'?id=eq.'+id+(uid?'&user_id=eq.'+uid:'')+'&select=*');const order=rows?.[0];if(!order)fail(404,'Purchase not found for this account.');if(order.environment!==mode)fail(409,'This purchase belongs to a different payment environment.');return order;}
  function receipt(order,data){
@@ -47,9 +55,52 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   const captures=unit.payments?.captures;if(!Array.isArray(captures)||captures.length!==1)fail(409,'The payment receipt is incomplete. Please contact support.');const capture=captures[0];
   if(capture.status!=='COMPLETED'||capture.final_capture!==true||!PROVIDER_ID.test(capture.id)||capture.amount?.currency_code!==order.currency||moneyCents81(capture.amount?.value)!==order.cents)fail(409,'Payment is not completed for the full purchase amount.');return capture;
  }
- async function fulfill(order){const result=await paypal('/v2/checkout/orders/'+order.paypal_order_id);if(!result.ok)fail(503,'Payment verification is temporarily unavailable. Restore the purchase to retry without paying again.');const capture=receipt(order,result.data);if(!capture)fail(409,'PayPal has not completed this payment yet.');return rpc(calls.complete,{p_user:order.user_id,p_id:order.id,p_paypal:order.paypal_order_id,p_capture:capture.id,p_cents:order.cents,p_currency:order.currency,p_environment:mode});}
+ const berlinTime=value=>new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}).format(new Date(value))+' (Europe/Berlin)';
+ async function confirmByMail(kind,reference,recipient,subject,body){
+  await sendSupporterMail({env,fetcher,kind,reference,recipient,subject,body});
+  await rpc('dv_mark_supporter_confirmation_sent',{p_kind:kind,p_reference:reference});
+ }
+ async function purchaseConfirmation(order){
+  const contact=await rpc('dv_supporter_receipt_contact',{p_order:order.id});
+  if(contact?.sentAt||!contact?.email)return;
+  const pack=findPack(order.product_id);
+  const rewards=[order.boosters+' Alpha Booster',pack.portraitName+' (Porträt)',pack.titleName,order.sticker_id?'Make It Rain (Sticker)':null].filter(Boolean).join(', ');
+  const amount=new Intl.NumberFormat('de-DE',{style:'currency',currency:order.currency}).format(order.cents/100);
+  await confirmByMail('purchase',order.id,contact.email,'MemeX Duelverse · Kaufbestätigung',
+   ['Bestellung '+order.id,berlinTime(contact.completedAt),pack.name+' — '+amount+' (einmalig per PayPal)',
+    'Freigeschaltet: '+rewards,SUPPORTER_SELLER.name+' · '+SUPPORTER_SELLER.address,withdrawalNoticeText()].join('\n\n'));
+ }
+ async function fulfill(order){
+  const result=await paypal('/v2/checkout/orders/'+order.paypal_order_id);
+  if(!result.ok)fail(503,'Payment verification is temporarily unavailable. Restore the purchase to retry without paying again.');
+  const capture=receipt(order,result.data);
+  if(!capture)fail(409,'PayPal has not completed this payment yet.');
+  const outcome=await rpc(calls.complete,{p_user:order.user_id,p_id:order.id,p_paypal:order.paypal_order_id,p_capture:capture.id,
+   p_cents:order.cents,p_currency:order.currency,p_environment:mode});
+  if(support&&mode==='live')await purchaseConfirmation(order);
+  return outcome;
+ }
+ async function withdraw(req){
+  if(!support||mode!=='live'||!configured()||!supporterMailConfigured(env))fail(503,'Der Online-Widerruf ist gerade nicht verfügbar.');
+  const data=await input(req),{reference,fullName,email}=data??{};
+  if(typeof reference!=='string'||!((UUID.test(reference.trim())||PROVIDER_ID.test(reference.trim().toUpperCase())))
+     ||typeof fullName!=='string'||fullName.trim().length<2||fullName.trim().length>120||/[\r\n]/.test(fullName)
+     ||typeof email!=='string'||email.length>254||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))
+   fail(400,'Bitte prüfe deinen Namen, deine Bestellreferenz und deine Konto-E-Mail-Adresse.');
+  const entry=await rpc('dv_submit_supporter_withdrawal',{p_purchase:reference.trim(),p_name:fullName.trim(),p_email:email.trim()});
+  if(!entry)fail(404,'Wir konnten die Bestellung mit diesen Angaben nicht zuordnen. Prüfe die Bestellreferenz und deine Konto-E-Mail-Adresse.');
+  const confirmation=['Eingangsbestätigung für deinen Widerruf','Bestellung '+entry.orderId,
+   'Name: '+entry.fullName,'Kontakt: '+entry.email,'Eingang: '+berlinTime(entry.receivedAt),
+   'Erklärung: Ich widerrufe den Vertrag über den Kauf dieses Supporter-Pakets.','Referenz '+entry.reference].join('\n');
+  let emailSent=Boolean(entry.sentAt);
+  if(!emailSent){
+   try{await confirmByMail('withdrawal',entry.reference,entry.email,'MemeX Duelverse · Dein Widerruf ist eingegangen',confirmation);emailSent=true;}
+   catch{/* The withdrawal was recorded even if sending the receipt needs a retry. */}
+  }
+  return reply({confirmation,emailSent});
+ }
  async function webhook(req){
-  if(!configured()||(support&&!enabled())||!credential('WEBHOOK_ID'))return reply({error:'Webhook not configured.'},503);
+  if(!configured()||(support&&!supporterServiceReady())||!credential('WEBHOOK_ID'))return reply({error:'Webhook not configured.'},503);
   const raw=await req.text();if(raw.length>100000)return reply({error:'Webhook too large.'},413);let event;try{event=JSON.parse(raw);}catch{return reply({error:'Invalid webhook.'},400);}
   const signature={auth_algo:req.headers.get('paypal-auth-algo'),cert_url:req.headers.get('paypal-cert-url'),transmission_id:req.headers.get('paypal-transmission-id'),transmission_sig:req.headers.get('paypal-transmission-sig'),transmission_time:req.headers.get('paypal-transmission-time'),webhook_id:credential('WEBHOOK_ID'),webhook_event:event};
   if(!Object.values(signature).every(Boolean)||typeof event?.id!=='string')return reply({error:'Missing webhook signature.'},400);
@@ -57,7 +108,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   const verified=await paypal('/v1/notifications/verify-webhook-signature',{method:'POST',body:signature});if(!verified.ok||verified.data?.verification_status!=='SUCCESS')return reply({error:'Invalid webhook signature.'},400);
   const resource=event.resource??{};
   if(event.event_type==='PAYMENT.CAPTURE.COMPLETED'){
-   const id=resource.supplementary_data?.related_ids?.order_id;if(!PROVIDER_ID.test(id))return reply({ignored:true});const rows=await rest(ordersTable+'?paypal_order_id=eq.'+id+'&environment=eq.'+mode+'&select=*');if(!rows?.[0]||(support&&rows[0].user_id!==testUser))return reply({ignored:true});await fulfill(rows[0]);
+   const id=resource.supplementary_data?.related_ids?.order_id;if(!PROVIDER_ID.test(id))return reply({ignored:true});const rows=await rest(ordersTable+'?paypal_order_id=eq.'+id+'&environment=eq.'+mode+'&select=*');if(!rows?.[0]||(supportSandbox&&rows[0].user_id!==testUser))return reply({ignored:true});await fulfill(rows[0]);
   }else if(!support&&['PAYMENT.CAPTURE.REFUNDED','PAYMENT.CAPTURE.REVERSED'].includes(event.event_type)){
    const refund=event.event_type==='PAYMENT.CAPTURE.REFUNDED';let capture=refund?resource.supplementary_data?.related_ids?.capture_id:resource.id;
    if(refund&&!capture)for(const link of resource.links??[]){if(link.rel!=='up'||typeof link.href!=='string')continue;try{const u=new URL(link.href);if(u.origin===base){const m=u.pathname.match(/^\/v2\/payments\/captures\/([A-Z0-9]{10,40})$/);if(m)capture=m[1];}}catch{}}
@@ -70,15 +121,20 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  return async function handle(req,operation){try{
   if(operation==='webhook'){if(req.method!=='POST')return reply({error:'POST required.'},405);return await webhook(req);}
   checkOrigin(req);
+  if(operation==='withdraw'){
+   if(req.method!=='POST')return reply({error:'POST required.'},405);
+   return await withdraw(req);
+  }
   if(operation==='config'){
    let available=enabled();
    if(available&&mode==='sandbox'){try{available=(await account(req))===testUser;}catch{available=false;}}
-   return reply({enabled:available,environment:mode,clientId:available?credential('CLIENT_ID'):null,packs});
+   return reply({enabled:available,environment:mode,clientId:available?credential('CLIENT_ID'):null,packs,
+    ...(support&&mode==='live'?{canRestore:supporterServiceReady()}:{})});
   }
-  if(support&&!enabled())fail(503,'Supporter checkout is available only in the private sandbox.');
+  if(support&&!supporterServiceReady())fail(503,'Supporter checkout is currently unavailable.');
   if(!key)fail(503,'Payments are not available yet.');
   const uid=await account(req);
-  if(support&&uid!==testUser)fail(403,'This payment test is private.');
+  if(supportSandbox&&uid!==testUser)fail(403,'This payment test is private.');
   if(operation==='orders'){
    if(req.method!=='GET')fail(405,'GET required.');
    const rewards=support?'boosters,portrait_id,title_id,sticker_id':'shards';
@@ -87,7 +143,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
    return reply({orders});
   }
   if(req.method!=='POST')fail(405,'POST required.');
-  if(!enabled())fail(503,'Shard payments are not available yet.');
+  if(!enabled()&&(!support||operation!=='capture'))fail(503,support?'Supporter purchases are currently unavailable.':'Shard payments are not available yet.');
   if(mode==='sandbox'&&uid!==testUser)fail(403,'This payment test is private.');
   const data=await input(req);
   if(operation==='create'){
@@ -99,7 +155,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
     :order.shards===pack.shards;
    if(order.cents!==pack.cents||order.currency!==pack.currency||!rewardsMatch)fail(409,'This package changed. Please refresh the shop.');
    if(order.completed_at)return reply({id:order.id,orderId:order.paypal_order_id,completed:true});if(order.paypal_order_id)return reply({id:order.id,orderId:order.paypal_order_id});
-   const item=support?pack.name+' Supporter Pack (Sandbox)':pack.shards+' Duelverse Shards';
+   const item=support?pack.name+' Supporter Pack'+(supportSandbox?' (Sandbox)':''):pack.shards+' Duelverse Shards';
    const amount={currency_code:pack.currency,value:(pack.cents/100).toFixed(2)};
    const result=await paypal('/v2/checkout/orders',{method:'POST',requestId:order.id,body:{
     intent:'CAPTURE',

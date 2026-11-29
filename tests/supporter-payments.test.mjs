@@ -46,9 +46,15 @@ const sqlRpc=async(db,name,args)=>Object.values((await db.query(
  `select public.${name}(${Object.keys(args).map((param,i)=>param+'=> $'+(i+1)).join(',')})`,Object.values(args)
 )).rows[0])[0];
 
-test('supporter sandbox: all four prices, verified grants, retry recovery and private entitlements',async()=>{
+for(const mode of ['sandbox','live']){
+test('supporter '+mode+': all four prices, verified grants, retry recovery and private entitlements',async()=>{
+ const env={...defaultEnv,DV_SUPPORTER_PAYMENT_MODE:mode,
+  SUPABASE_SERVICE_ROLE_KEY:'test-service-role',PAYPAL_CLIENT_ID:'live-test-client',
+  PAYPAL_CLIENT_SECRET:'live-test-secret',PAYPAL_MERCHANT_ID:'TESTMERCHANT1',PAYPAL_SUPPORTER_WEBHOOK_ID:'LIVEWEBHOOK1',
+  DV_SUPPORTER_LIVE_ENABLED:'true',SUPPORTER_RESEND_API_KEY:'test-mail-key',SUPPORTER_MAIL_FROM:'pay@example.test'};
+ const isSandbox=mode==='sandbox';
  const db=await seed();
- const orders=new Map(),providerRequests=new Set();let captures=0,verifiedReceiptReads=0;
+ const orders=new Map(),providerRequests=new Set(),messages=new Map();let captures=0,verifiedReceiptReads=0;
  const list=(token)=>token==='Bearer tester'?user:other;
  const providerReceipt=entry=>({
   id:entry.id,intent:'CAPTURE',status:entry.status,
@@ -66,9 +72,24 @@ test('supporter sandbox: all four prices, verified grants, retry recovery and pr
    const res=await db.query(`select * from public.dv_supporter_orders where ${where.map(([name],i)=>name+'=$'+(i+1)).join(' and ')}`,where.map(([,value])=>value.slice(3)));
    return Response.json(res.rows);
   }
-  assert.equal(url.origin,sandbox);
+  if(url.href==='https://api.resend.com/emails'){
+   assert.equal(isSandbox,false);
+   const mail=JSON.parse(init.body),key=init.headers['Idempotency-Key'];
+   assert.match(key,/^memex-supporter-(purchase|withdrawal)-/);
+   assert.deepEqual(mail.to,[user+'@test.invalid']);
+   assert(!messages.has(key));
+   messages.set(key,mail);
+   return Response.json({id:'mock-mail'});
+  }
+  assert.equal(url.origin,isSandbox?sandbox:'https://api-m.paypal.com');
+  if(url.pathname==='/v1/oauth2/token'){
+   assert.equal(init.headers.Authorization,'Basic '+Buffer.from(isSandbox?'sandbox-client:sandbox-secret':'live-test-client:live-test-secret').toString('base64'));
+  }
   if(url.pathname==='/v1/oauth2/token')return Response.json({access_token:'test-token'});
-  if(url.pathname==='/v1/notifications/verify-webhook-signature')return Response.json({verification_status:'SUCCESS'});
+  if(url.pathname==='/v1/notifications/verify-webhook-signature'){
+   assert.equal(JSON.parse(init.body).webhook_id,isSandbox?'TESTWEBHOOK1':'LIVEWEBHOOK1');
+   return Response.json({verification_status:'SUCCESS'});
+  }
   if(url.pathname==='/v2/checkout/orders'&&method==='POST'){
    const payload=JSON.parse(init.body),i=orders.size+1,id='SUPPORTORDER'+i;
    assert.equal(init.headers['PayPal-Request-Id'],payload.purchase_units[0].reference_id);
@@ -82,17 +103,17 @@ test('supporter sandbox: all four prices, verified grants, retry recovery and pr
   else verifiedReceiptReads++;
   return Response.json(providerReceipt(entry));
  };
- const handler=createPaymentHandler81({env:name=>defaultEnv[name],fetcher,product:'supporter'});
+ const handler=createPaymentHandler81({env:name=>env[name],fetcher,product:'supporter'});
  const grants=async (id=user)=>(await db.query("select count(*)::int n from public.dv_booster_purchases36 where user_id=$1 and currency='supporter'",[id])).rows[0].n;
  try{
   const expected=[[500,1,null,null],[2500,3,'Chaos Patron',null],[5000,5,'Rift Keeper',null],[10000,10,'Certified Cash Cow','sticker-make-it-rain']];
   const config=await (await request(handler,'config')).json();
   assert.deepEqual(config.packs.map(p=>[p.cents,p.boosters,p.titleName,p.stickerId]),expected);
-  assert.equal(config.environment,'sandbox');
+  assert.equal(config.environment,mode);
   assert.equal(config.enabled,true);
-  assert.equal((await (await request(handler,'config',null,'foreign')).json()).enabled,false);
-  assert.equal((await request(handler,'orders',null,'foreign')).status,403);
-  assert.equal((await request(handler,'create',{requestId:crypto.randomUUID(),productId:SUPPORTER_PACKS[0].id},'foreign')).status,403);
+  assert.equal((await (await request(handler,'config',null,'foreign')).json()).enabled,!isSandbox);
+  assert.equal((await request(handler,'orders',null,'foreign')).status,isSandbox?403:200);
+  if(isSandbox)assert.equal((await request(handler,'create',{requestId:crypto.randomUUID(),productId:SUPPORTER_PACKS[0].id},'foreign')).status,403);
 
   let total=0;
   for(const [index,pack] of SUPPORTER_PACKS.entries()){
@@ -104,6 +125,7 @@ test('supporter sandbox: all four prices, verified grants, retry recovery and pr
    const provider=orders.get(ids.orderId);
    assert.equal(provider.unit.amount.value,(expected[index][0]/100).toFixed(2));
    assert.equal(provider.unit.items[0].category,'DIGITAL_GOODS');
+   assert.equal(provider.unit.items[0].name.endsWith('(Sandbox)'),isSandbox);
    assert.equal((await request(handler,'capture',ids)).status,409);
    assert.equal(await grants(),total);
    provider.status='APPROVED';
@@ -115,6 +137,7 @@ test('supporter sandbox: all four prices, verified grants, retry recovery and pr
    assert.equal(payment.status,200);
    const result=await payment.json();
    assert.deepEqual([result.status,result.boosters,result.portraitId,result.titleId,result.stickerId],['completed',expected[index][1],pack.portraitId,pack.titleId,expected[index][3]]);
+   assert.equal(result.sandbox,isSandbox);
    assert.equal(result.packIds.length,expected[index][1]);
    total+=expected[index][1];
    assert.equal(await grants(),total);
@@ -172,9 +195,35 @@ test('supporter sandbox: all four prices, verified grants, retry recovery and pr
    await assert.rejects(sqlRpc(db,'dv_prepare_supporter_order',{p_user:user,p_request:crypto.randomUUID(),p_product:'supporter-5',p_environment:'sandbox'}),/permission denied/);
   }
   await db.exec('reset role');
-  await assert.rejects(sqlRpc(db,'dv_prepare_supporter_order',{p_user:user,p_request:crypto.randomUUID(),p_product:'supporter-5',p_environment:'live'}),/Invalid test purchase/);
+  const [order]=await db.query('select * from public.dv_supporter_orders where user_id=$1 limit 1',[user]).then(r=>r.rows);
+  const otherMode=isSandbox?'live':'sandbox';
+  await assert.rejects(sqlRpc(db,'dv_prepare_supporter_order',{p_user:user,p_request:order.request_id,p_product:order.product_id,p_environment:otherMode}),/already used/);
+  await assert.rejects(sqlRpc(db,'dv_complete_supporter_order',{p_user:user,p_id:order.id,p_paypal:order.paypal_order_id,
+   p_capture:order.capture_id,p_cents:order.cents,p_currency:order.currency,p_environment:otherMode}),/receipt mismatch/);
+  assert.equal((await request(handler,'capture',{id:order.id,orderId:order.paypal_order_id},'foreign')).status,isSandbox?403:404);
+  if(!isSandbox){
+   assert.equal(messages.size,4);
+   assert([...messages.values()].every(mail=>mail.text.includes('Widerrufsbelehrung')));
+   const form={reference:order.id,fullName:'Test Player',email:user+'@test.invalid'};
+   assert.equal((await request(handler,'withdraw',{...form,email:other+'@test.invalid'})).status,404);
+   const withdrawn=await (await request(handler,'withdraw',form)).json();
+   assert.equal(withdrawn.emailSent,true);
+   assert.match(withdrawn.confirmation,/Test Player/);
+   assert.match(withdrawn.confirmation,/Europe\/Berlin/);
+   const replayed=await (await request(handler,'withdraw',{...form,reference:order.capture_id})).json();
+   assert.deepEqual(replayed,withdrawn);
+   assert.equal(messages.size,5);
+   assert.deepEqual([...messages.values()].at(-1).bcc,['info@memexduelverse.com']);
+   env.DV_SUPPORTER_LIVE_ENABLED='false';
+   const paused=await (await request(handler,'config')).json();
+   assert.deepEqual([paused.enabled,paused.canRestore],[false,true]);
+   assert.equal((await request(handler,'create',{requestId:crypto.randomUUID(),productId:order.product_id})).status,503);
+   assert.equal((await request(handler,'capture',{id:order.id,orderId:order.paypal_order_id})).status,200);
+   assert.equal(await grants(),19);
+  }
  }finally{await db.close();}
 });
+}
 
 test('supporter checkout fails closed without an independent sandbox and never accepts an arbitrary origin',async()=>{
  for(const patch of [{DV_SUPPORTER_SANDBOX_ENABLED:'false'},{DV_SUPPORTER_SANDBOX_DB_URL:'https://vnwvwwukqlbwzqroaqeu.supabase.co/'},{DV_SUPPORTER_SANDBOX_DB_KEY:undefined}]){
@@ -186,4 +235,22 @@ test('supporter checkout fails closed without an independent sandbox and never a
  }
  const handler=createPaymentHandler81({product:'supporter',env:n=>defaultEnv[n],fetcher:()=>assert.fail('No external calls allowed')});
  assert.equal((await request(handler,'capture',{id:user,orderId:'FALSEORDER123'},'tester',{Origin:'https://other.test'})).status,403);
+});
+
+test('live supporter checkout requires its own explicit mode, release flag and webhook',async()=>{
+ const env={...defaultEnv,DV_SUPPORTER_PAYMENT_MODE:'live',DV_SHARD_PAYMENTS_ENABLED:'true',
+  SUPABASE_SERVICE_ROLE_KEY:'test-service-role',PAYPAL_CLIENT_ID:'live-test-client',
+  PAYPAL_CLIENT_SECRET:'live-test-secret',PAYPAL_MERCHANT_ID:'TESTMERCHANT1'};
+ const config=async()=> (await request(createPaymentHandler81({product:'supporter',env:n=>env[n],
+  fetcher:()=>assert.fail('Config must not charge customers')}),'config')).json();
+ assert.equal((await config()).enabled,false);
+ env.DV_SUPPORTER_LIVE_ENABLED='true';
+ assert.equal((await config()).enabled,false);
+ env.PAYPAL_WEBHOOK_ID='SHARDSWEBHOOK';
+ assert.equal((await config()).enabled,false);
+ env.PAYPAL_SUPPORTER_WEBHOOK_ID='LIVEWEBHOOK1';
+ assert.equal((await config()).enabled,false);
+ env.SUPPORTER_RESEND_API_KEY='test-mail-key';
+ env.SUPPORTER_MAIL_FROM='pay@example.test';
+ assert.equal((await config()).enabled,true);
 });
