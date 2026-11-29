@@ -1,6 +1,13 @@
+const sellerBrand='TAECTRA';
+const sellerProprietor='Jan Ritter';
+const sellerAddress=['Collenburger Str. 7','24960 Glücksburg','Deutschland'];
+
 export const SUPPORTER_SELLER = {
- name:'AI.on Solutions, Inh. Jan Ritter',
- address:'Collenburger Str. 7, 24960 Glücksburg, Deutschland',
+ brand:sellerBrand,
+ proprietor:sellerProprietor,
+ name:sellerBrand+', Inh. '+sellerProprietor,
+ address:sellerAddress.join(', '),
+ addressLines:sellerAddress,
  email:'info@memexduelverse.com'
 };
 

@@ -1,4 +1,5 @@
 import BrandPage from '@/components/portal/BrandPage';
+import {SUPPORTER_SELLER} from '../../../public/game/platform/supporter-withdrawal.mjs';
 import './impressum.css';
 
 export const metadata={title:'Impressum',description:'Anbieter und Kontakt für MemeX Duelverse.'};
@@ -11,14 +12,12 @@ export default function Impressum(){
         <h1 id="imprint-title">Impressum</h1>
         <h2>Anbieter</h2>
         <address>
-          <strong>AI.on Solutions</strong><br/>
-          Inh. Jan Ritter<br/>
-          Collenburger Str. 7<br/>
-          24960 Glücksburg<br/>
-          Deutschland
+          <strong>{SUPPORTER_SELLER.brand}</strong><br/>
+          Inh. {SUPPORTER_SELLER.proprietor}
+          {SUPPORTER_SELLER.addressLines.map(line=><div key={line}>{line}</div>)}
         </address>
         <h2>Kontakt</h2>
-        <a href="mailto:info@memexduelverse.com">info@memexduelverse.com</a>
+        <a href={'mailto:'+SUPPORTER_SELLER.email}>{SUPPORTER_SELLER.email}</a>
         <div className="imprint-actions82"><a href="/">Zur Startseite</a></div>
       </div>
     </section>

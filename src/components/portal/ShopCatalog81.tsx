@@ -84,7 +84,7 @@ export function ShardShop81(){
     onChange={event=>setDeliveryConfirmed(event.target.checked)}/>
    <span>{SHARD_DELIVERY_CONFIRMATION}</span>
   </label>
-  <p id="shard-delivery-rights81">Dein <a href={SHARD_WITHDRAWAL_PATH} target="_blank" rel="noreferrer">Widerrufsrecht</a> bleibt bestehen.</p>
+  <p id="shard-delivery-rights81">Für ungenutzte Shards gilt die <a href={SHARD_WITHDRAWAL_PATH} target="_blank" rel="noreferrer">Widerrufsbelehrung</a>.</p>
  </div>}
  {selected&&canBuy&&config?.clientId&&<PayPalScriptProvider options={{clientId:config.clientId,environment:mode==='live'?'production':'sandbox',currency:'EUR',intent:'capture',components:'buttons',disableFunding:'card,credit,paylater,venmo'}}><PayPalButtons fundingSource="paypal" disabled={busy||(mode==='live'&&!deliveryConfirmed)} forceReRender={[selected.id,userId]} style={{layout:'vertical',label:'pay',shape:'rect'}} createOrder={create} onApprove={async data=>{const p=requestRef.current;if(!p||data.orderID!==p.orderId){setError('The payment does not match this checkout.');return;}await capture(p);}} onCancel={paypalCancelled} onError={()=>setError('PayPal could not complete checkout. Use Check payment before paying again.')}/></PayPalScriptProvider>}{mode==='sandbox'&&<p className="shop-fine81">The confirmation is for a sandbox payment only.</p>}</dialog></div>;
 }
