@@ -45,3 +45,41 @@
   border-color:#d5ae66c4;
   background:#c69a4238;
 }
+
+.dv-portal .shard-delivery81 {
+  margin: 20px 0 16px;
+  padding: 14px 16px;
+  border: 1px solid #c69a426e;
+  border-radius: 12px;
+  background: #261c32;
+  color: #f5eaff;
+  text-align: left;
+}
+.dv-portal .shard-delivery81 label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.dv-portal .shard-delivery81 input {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  margin: 2px 0 0;
+  accent-color: #e9bd73;
+}
+.dv-portal .shard-delivery81 input:focus-visible {
+  outline: 2px solid #e9bd73;
+  outline-offset: 3px;
+}
+.dv-portal .shard-delivery81 p {
+  margin: 7px 0 0 30px;
+  color: #cdc0dc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dv-portal .shard-delivery81 a {
+  color: #ffe1a6;
+  text-decoration: underline;
+}

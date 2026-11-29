@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';
-import {createPaymentHandler81} from '../server/payments/handler81.mjs';import {SHARD_PACKS81,moneyCents81} from '../public/game/platform/shard-packs81.mjs';
+import {createPaymentHandler81} from '../server/payments/handler81.mjs';import {SHARD_PACKS81,moneyCents81,SHARD_DELIVERY_CONFIRMATION,SHARD_DELIVERY_CONFIRMATION_VERSION} from '../public/game/platform/shard-packs81.mjs';
 const uid='81818181-8181-4181-8181-818181818181',other='82828282-8282-4282-8282-828282828282',reqid='81818181-0000-4000-8000-000000000001';
 test('approved package prices and strict decimal receipt parsing',()=>{assert.deepEqual(SHARD_PACKS81.map(p=>[p.shards,p.cents]),[[150,199],[800,999],[1800,1999]]);for(const n of ['1.9','1e2','-1.00','NaN',1.99,null])assert.equal(moneyCents81(n),null);assert.equal(moneyCents81('1.99'),199);});
 test('database: isolated sandbox, atomic/idempotent real fulfillment, ownership, receipt checks, refund and spent-currency recovery',async()=>{
@@ -37,9 +37,16 @@ test('database: isolated sandbox, atomic/idempotent real fulfillment, ownership,
  assert.equal((await rpc('dv_adjust_shard_payment81',['LIVECAPTURE00001','reversal:EVENT0001','reversal',199])).revoked,0);assert.equal((await fulfill(b,'LIVEORDER000001','LIVECAPTURE00001')).status,'reversed');
  let c=await order('81818181-0000-4000-8000-000000000003');await rpc('dv_attach_paypal_order81',[uid,c.id,'LIVEORDER000003']);assert.equal((await fulfill(c,'LIVEORDER000003','LIVECAPTURE00003')).credited,0);assert.equal(await balance(),0);
  await rpc('dv_adjust_shard_payment81',['LIVECAPTURE00003','refund:REFUND00003','refund',100]);assert.equal(await balance(),0);assert.equal(Number((await db.query('select shards from dv_shard_debt81')).rows[0].shards),76);
- // Follow the same capture path for all live package sizes on a fresh wallet.
+ // Confirm a live delivery once per order and use that order for all three package sizes.
+ const confirm=(requestId,product,version=SHARD_DELIVERY_CONFIRMATION_VERSION)=>
+  rpc('dv_prepare_shard_order_with_delivery81',[other,requestId,product,version]);
+ await assert.rejects(confirm(crypto.randomUUID(),'shards-150','stale'),/current delivery confirmation/);
  for(const [i,pack] of SHARD_PACKS81.entries()){
-  const current=await rpc('dv_prepare_shard_order81',[other,crypto.randomUUID(),pack.id,'live']);
+  const requestId=crypto.randomUUID();
+  const current=await confirm(requestId,pack.id);
+  assert.equal(current.delivery_confirmation_version,SHARD_DELIVERY_CONFIRMATION_VERSION);
+  assert.ok(current.delivery_confirmed_at);
+  assert.equal((await confirm(requestId,pack.id)).delivery_confirmed_at,current.delivery_confirmed_at);
   const payer='OTHERLIVEORDER'+i,capture='OTHERLIVECAPTURE'+i;
   await rpc('dv_attach_paypal_order81',[other,current.id,payer]);
   const credit=await rpc('dv_complete_shard_order81',[other,current.id,payer,capture,pack.cents,'EUR','live']);
@@ -51,14 +58,18 @@ test('database: isolated sandbox, atomic/idempotent real fulfillment, ownership,
  for(const role of ['anon','authenticated']){await db.exec('reset role;set role '+role);await assert.rejects(order('81818181-0000-4000-8000-000000000004'),/permission denied/);await assert.rejects(db.query('update dv_wallets set premium=9999'),/permission denied/);await assert.rejects(db.query('select * from dv_shard_debt81'),/permission denied/);}
  await db.exec(`reset role;set role authenticated;set request.jwt.claim.sub='${other}'`);assert.equal((await db.query('select * from dv_shard_orders81')).rows.length,3);
  await assert.rejects(rpc('dv_submit_shard_withdrawal81',[b.id,'Test Other','test-other@example.test']),/permission denied/);
+ await assert.rejects(confirm(crypto.randomUUID(),'shards-150'),/permission denied/);
  }finally{await db.close();}
 });
 function fixture({mode='sandbox',disabled=false,receiptChange,authUser=uid,dbFailure=false,signature='SUCCESS',mailAvailable=true}={}){
- const order={id:reqid,user_id:uid,product_id:'shards-150',request_id:reqid,environment:mode,cents:199,shards:150,currency:'EUR',paypal_order_id:'PAYPALORDER00001',capture_request_id:other};let state='APPROVED',captures=0,credits=0;const calls=[];let emailSent=false;
+ const order={id:reqid,user_id:uid,product_id:'shards-150',request_id:reqid,environment:mode,cents:199,shards:150,currency:'EUR',paypal_order_id:'PAYPALORDER00001',capture_request_id:other,...(mode==='live'?{delivery_confirmation_version:SHARD_DELIVERY_CONFIRMATION_VERSION,delivery_confirmed_at:'2026-11-29T11:59:00Z'}:{})};let state='APPROVED',captures=0,credits=0;const calls=[];let emailSent=false;
  const receipt=()=>{const r={id:order.paypal_order_id,intent:'CAPTURE',status:state,purchase_units:[{reference_id:order.id,custom_id:order.id,invoice_id:'DV-'+order.id,payee:{merchant_id:'MERCHANT001'},amount:{currency_code:'EUR',value:'1.99'},payments:{captures:[{id:'PAYPALCAPTURE001',status:'COMPLETED',final_capture:true,amount:{currency_code:'EUR',value:'1.99'}}]}}]};receiptChange?.(r);return r;};
  const envs={PAYPAL_ENV:mode,PAYPAL_CLIENT_ID:'test-public-client',PAYPAL_CLIENT_SECRET:'private-test-secret',PAYPAL_MERCHANT_ID:'MERCHANT001',PAYPAL_WEBHOOK_ID:'WEBHOOK001',SUPABASE_SERVICE_ROLE_KEY:'private-test-service',DV_SHARD_PAYMENTS_ENABLED:disabled?'false':'true',SUPPORTER_RESEND_API_KEY:mailAvailable?'test-mail-key':undefined,SUPPORTER_MAIL_FROM:'meme@example.test'};
  for(const field of ['CLIENT_ID','CLIENT_SECRET','MERCHANT_ID','WEBHOOK_ID'])envs['PAYPAL_SANDBOX_'+field]=envs['PAYPAL_'+field];envs.DV_SHARD_SANDBOX_USER_ID=uid;
- const fetcher=async(url,opts={})=>{calls.push({url,opts});const ok=d=>new Response(JSON.stringify(d),{status:200});if(url.endsWith('/auth/v1/user'))return ok({id:authUser,email_confirmed_at:'2026-11-20',is_anonymous:false});if(url.endsWith('/v1/oauth2/token'))return ok({access_token:'provider-token'});if(url.includes('verify-webhook-signature'))return ok({verification_status:signature});if(url.endsWith('/rpc/dv_shard_receipt_contact81'))return ok({email:'test-buyer@example.test',completedAt:'2026-11-29T12:00:00Z',sentAt:emailSent?'2026-11-29T12:01:00Z':null});if(url.endsWith('/rpc/dv_mark_shard_confirmation_sent81')){emailSent=true;return ok(null);}if(url==='https://api.resend.com/emails')return ok({id:'test-mail'});if(url.includes('/rest/v1/dv_shard_orders81'))return ok(url.includes('user_id=eq.'+other)?[]:[order]);if(url.endsWith('/rpc/dv_prepare_shard_order81'))return ok(order);if(url.endsWith('/rpc/dv_complete_shard_order81')){if(dbFailure)return new Response('{}',{status:500});credits++;return ok({id:order.id,status:'completed',sandbox:mode==='sandbox',credited:mode==='sandbox'?0:150});}if(url.endsWith('/capture')){captures++;state='COMPLETED';return ok(receipt());}if(url.includes('/v2/checkout/orders/'))return ok(receipt());throw Error('Unexpected mock request: '+url);};
+ const fetcher=async(url,opts={})=>{calls.push({url,opts});const ok=d=>new Response(JSON.stringify(d),{status:200});if(url.endsWith('/auth/v1/user'))return ok({id:authUser,email_confirmed_at:'2026-11-20',is_anonymous:false});if(url.endsWith('/v1/oauth2/token'))return ok({access_token:'provider-token'});if(url.includes('verify-webhook-signature'))return ok({verification_status:signature});if(url.endsWith('/rpc/dv_shard_receipt_contact81'))return ok({email:'test-buyer@example.test',completedAt:'2026-11-29T12:00:00Z',sentAt:emailSent?'2026-11-29T12:01:00Z':null});if(url.endsWith('/rpc/dv_mark_shard_confirmation_sent81')){emailSent=true;return ok(null);}if(url==='https://api.resend.com/emails')return ok({id:'test-mail'});if(url.includes('/rest/v1/dv_shard_orders81'))return ok(url.includes('user_id=eq.'+other)?[]:[order]);if(url.endsWith('/rpc/dv_prepare_shard_order_with_delivery81'))return ok({...order,paypal_order_id:null});
+ if(url.endsWith('/rpc/dv_attach_paypal_order81'))return ok(order);
+ if(url.endsWith('/v2/checkout/orders')&&opts.method==='POST')return ok({id:order.paypal_order_id});
+ if(url.endsWith('/rpc/dv_prepare_shard_order81'))return ok(order);if(url.endsWith('/rpc/dv_complete_shard_order81')){if(dbFailure)return new Response('{}',{status:500});credits++;return ok({id:order.id,status:'completed',sandbox:mode==='sandbox',credited:mode==='sandbox'?0:150});}if(url.endsWith('/capture')){captures++;state='COMPLETED';return ok(receipt());}if(url.includes('/v2/checkout/orders/'))return ok(receipt());throw Error('Unexpected mock request: '+url);};
  const handle=createPaymentHandler81({env:n=>envs[n],fetcher});const call=(op,body,headers={})=>handle(new Request('https://www.memexduelverse.com/api/shop/'+op,{method:body?'POST':'GET',headers:{Authorization:'Bearer verified-test',Origin:'https://www.memexduelverse.com',...headers},...(body?{body:JSON.stringify(body)}:{})}),op);
  return {call,calls,stats:()=>({captures,credits}),order};
 }
@@ -89,4 +100,19 @@ test('live Shard sales require the mail service and send the purchase informatio
  assert.match(email.text,/150 Shards.*1,99/);
  assert.match(email.text,/Widerrufsbelehrung/);
  assert.match(email.text,/product=shards/);
+ assert.ok(email.text.includes(SHARD_DELIVERY_CONFIRMATION));
+});
+
+test('new live checkouts require the active delivery confirmation before either a database order or a PayPal order is created',async()=>{
+ const f=fixture({mode:'live'});
+ const order={productId:'shards-150',requestId:reqid};
+ assert.equal((await f.call('create',order)).status,400);
+ assert.equal((await f.call('create',{...order,deliveryConfirmation:true})).status,400);
+ assert.equal((await f.call('create',{...order,deliveryConfirmation:'unknown'})).status,400);
+ assert.ok(f.calls.every(call=>call.url.endsWith('/auth/v1/user')));
+ const confirmed=await f.call('create',{...order,deliveryConfirmation:SHARD_DELIVERY_CONFIRMATION_VERSION});
+ assert.equal(confirmed.status,200);
+ assert.equal((await confirmed.json()).orderId,f.order.paypal_order_id);
+ const create=f.calls.find(call=>call.url.endsWith('/rpc/dv_prepare_shard_order_with_delivery81'));
+ assert.equal(JSON.parse(create.opts.body).p_delivery_confirmation,SHARD_DELIVERY_CONFIRMATION_VERSION);
 });

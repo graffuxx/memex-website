@@ -1,4 +1,4 @@
-import {SHARD_PACKS81,shardPack81,moneyCents81} from '../../public/game/platform/shard-packs81.mjs';
+import {SHARD_PACKS81,shardPack81,moneyCents81,SHARD_DELIVERY_CONFIRMATION_VERSION,SHARD_DELIVERY_CONFIRMATION} from '../../public/game/platform/shard-packs81.mjs';
 import {SUPPORTER_PACKS,supporterPack} from '../../public/game/platform/supporter-packs.mjs';
 import {SUPPORTER_SELLER,withdrawalNoticeText} from '../../public/game/platform/supporter-withdrawal.mjs';
 import {sendSupporterMail,supporterMailConfigured} from './supporter-mail.mjs';
@@ -68,9 +68,12 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   const rewards=support?[order.boosters+' Alpha Booster',pack?.portraitName&&pack.portraitName+' (Porträt)',
    pack?.titleName,order.sticker_id?'Make It Rain (Sticker)':null].filter(Boolean).join(', '):order.shards+' Shards';
   const amount=new Intl.NumberFormat('de-DE',{style:'currency',currency:order.currency}).format(order.cents/100);
+  const delivery=!support&&order.delivery_confirmation_version===SHARD_DELIVERY_CONFIRMATION_VERSION&&order.delivery_confirmed_at
+   ?'Deine Bestätigung zur sofortigen Gutschrift vom '+berlinTime(order.delivery_confirmed_at)+'\n„'+SHARD_DELIVERY_CONFIRMATION+'“':null;
   await confirmByMail('purchase',order.id,contact.email,'MemeX Duelverse · Kaufbestätigung',
    ['Bestellung '+order.id,berlinTime(contact.completedAt),(support?pack?.name??'Supporter-Paket':rewards)+' — '+amount+' (einmalig per PayPal)',
-    (support?'Freigeschaltet: '+rewards:'Digitale Spielwährung für dein MemeX-Konto.'),SUPPORTER_SELLER.name+' · '+SUPPORTER_SELLER.address,withdrawalNoticeText(!support)].join('\n\n'));
+    (support?'Freigeschaltet: '+rewards:'Digitale Spielwährung für dein MemeX-Konto.'),delivery,
+    SUPPORTER_SELLER.name+' · '+SUPPORTER_SELLER.address,withdrawalNoticeText(!support)].filter(Boolean).join('\n\n'));
  }
  async function fulfill(order){
   const result=await paypal('/v2/checkout/orders/'+order.paypal_order_id);
@@ -151,7 +154,17 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   if(operation==='create'){
    const pack=findPack(data?.productId);
    if(!pack||!UUID.test(data.requestId))fail(400,'Choose a valid package.');
-   const order=await rpc(calls.prepare,{p_user:uid,p_request:data.requestId,p_product:pack.id,p_environment:mode});
+   const orderRequest={p_user:uid,p_request:data.requestId,p_product:pack.id};
+   let order;
+   if(!support&&mode==='live'){
+    if(data.deliveryConfirmation!==SHARD_DELIVERY_CONFIRMATION_VERSION)
+     fail(400,'Bitte bestätige die sofortige Shard-Gutschrift im Kaufdialog.');
+    order=await rpc('dv_prepare_shard_order_with_delivery81',{
+     ...orderRequest,p_delivery_confirmation:data.deliveryConfirmation
+    });
+   }else{
+    order=await rpc(calls.prepare,{...orderRequest,p_environment:mode});
+   }
    const rewardsMatch=support
     ?order.boosters===pack.boosters&&order.portrait_id===pack.portraitId&&order.title_id===pack.titleId&&order.sticker_id===pack.stickerId
     :order.shards===pack.shards;

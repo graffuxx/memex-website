@@ -5,7 +5,8 @@ The approved one-time EUR packages are 150/1.99, 800/9.99 and 1800/19.99.
 snapshots the approved package; the browser never chooses the credited amount.
 
 Apply `supabase/migrations/202611200007_shard_payments81.sql` and
-`202611290003_shard_withdrawal.sql` after earlier migrations. Only service_role can prepare or fulfill purchases. No existing wallet
+`202611290003_shard_withdrawal.sql` and `202611290004_shard_delivery_confirmation.sql`
+after earlier migrations. Only service_role can prepare or fulfill purchases. No existing wallet
 balances, decks, cards or presale records are migrated. Both retired presale
 purchase endpoints now return 410.
 
@@ -34,6 +35,14 @@ Subscribe to PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED,
 PAYMENT.CAPTURE.REVERSED. The handler verifies signatures via PayPal, re-fetches
 completed order receipts and checks merchant, metadata, currency and full amount.
 Do not attach live events while the service is in sandbox mode.
+
+## Delivery confirmation
+
+New live Shard orders require the unchecked confirmation for immediate credit
+to be actively selected before opening PayPal. The server stores the wording
+version and the first confirmation time on that order, and includes both the
+confirmation wording and time in its purchase email. The existing withdrawal
+process and earlier PayPal orders remain available.
 
 ## Recovery and accounting
 

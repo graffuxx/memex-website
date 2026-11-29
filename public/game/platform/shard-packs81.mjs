@@ -7,3 +7,6 @@ export const SHARD_PACKS81=Object.freeze([
 export const shardPack81=id=>SHARD_PACKS81.find(p=>p.id===id)??null;
 export const euro81=cents=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(cents/100);
 export function moneyCents81(amount){if(typeof amount!=='string'||!/^\d{1,8}\.\d{2}$/.test(amount))return null;return Number(amount.replace('.',''));}
+
+export const SHARD_DELIVERY_CONFIRMATION_VERSION='shards-immediate-v1';
+export const SHARD_DELIVERY_CONFIRMATION='Ich möchte, dass mir die Shards direkt nach bestätigter Zahlung gutgeschrieben werden.';
