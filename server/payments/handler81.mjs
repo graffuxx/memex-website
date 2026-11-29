@@ -35,8 +35,9 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  };
  const configured=()=>Boolean(key&&isolated()&&credential('CLIENT_ID')&&credential('CLIENT_SECRET')&&credential('MERCHANT_ID'));
  const enabled=()=>env(support?(supportSandbox?'DV_SUPPORTER_SANDBOX_ENABLED':'DV_SUPPORTER_LIVE_ENABLED'):'DV_SHARD_PAYMENTS_ENABLED')==='true'
-  &&configured()&&(mode==='sandbox'?UUID.test(testUser||''):Boolean(credential('WEBHOOK_ID'))&&(!support||supporterMailConfigured(env)));
- const supporterServiceReady=()=>supportSandbox?enabled():configured()&&Boolean(credential('WEBHOOK_ID'));
+  &&configured()&&(mode==='sandbox'?UUID.test(testUser||''):Boolean(credential('WEBHOOK_ID'))&&supporterMailConfigured(env));
+ const canRestoreLive=()=>mode==='live'&&configured()&&Boolean(credential('WEBHOOK_ID'));
+ const supporterServiceReady=()=>supportSandbox?enabled():canRestoreLive();
  const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  async function json(res){try{return await res.json();}catch{return null;}}
@@ -58,17 +59,18 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
  const berlinTime=value=>new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Berlin'}).format(new Date(value))+' (Europe/Berlin)';
  async function confirmByMail(kind,reference,recipient,subject,body){
   await sendSupporterMail({env,fetcher,kind,reference,recipient,subject,body});
-  await rpc('dv_mark_supporter_confirmation_sent',{p_kind:kind,p_reference:reference});
+  await rpc(support?'dv_mark_supporter_confirmation_sent':'dv_mark_shard_confirmation_sent81',{p_kind:kind,p_reference:reference});
  }
  async function purchaseConfirmation(order){
-  const contact=await rpc('dv_supporter_receipt_contact',{p_order:order.id});
+  const contact=await rpc(support?'dv_supporter_receipt_contact':'dv_shard_receipt_contact81',{p_order:order.id});
   if(contact?.sentAt||!contact?.email)return;
   const pack=findPack(order.product_id);
-  const rewards=[order.boosters+' Alpha Booster',pack.portraitName+' (Porträt)',pack.titleName,order.sticker_id?'Make It Rain (Sticker)':null].filter(Boolean).join(', ');
+  const rewards=support?[order.boosters+' Alpha Booster',pack?.portraitName&&pack.portraitName+' (Porträt)',
+   pack?.titleName,order.sticker_id?'Make It Rain (Sticker)':null].filter(Boolean).join(', '):order.shards+' Shards';
   const amount=new Intl.NumberFormat('de-DE',{style:'currency',currency:order.currency}).format(order.cents/100);
   await confirmByMail('purchase',order.id,contact.email,'MemeX Duelverse · Kaufbestätigung',
-   ['Bestellung '+order.id,berlinTime(contact.completedAt),pack.name+' — '+amount+' (einmalig per PayPal)',
-    'Freigeschaltet: '+rewards,SUPPORTER_SELLER.name+' · '+SUPPORTER_SELLER.address,withdrawalNoticeText()].join('\n\n'));
+   ['Bestellung '+order.id,berlinTime(contact.completedAt),(support?pack?.name??'Supporter-Paket':rewards)+' — '+amount+' (einmalig per PayPal)',
+    (support?'Freigeschaltet: '+rewards:'Digitale Spielwährung für dein MemeX-Konto.'),SUPPORTER_SELLER.name+' · '+SUPPORTER_SELLER.address,withdrawalNoticeText(!support)].join('\n\n'));
  }
  async function fulfill(order){
   const result=await paypal('/v2/checkout/orders/'+order.paypal_order_id);
@@ -77,21 +79,21 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
   if(!capture)fail(409,'PayPal has not completed this payment yet.');
   const outcome=await rpc(calls.complete,{p_user:order.user_id,p_id:order.id,p_paypal:order.paypal_order_id,p_capture:capture.id,
    p_cents:order.cents,p_currency:order.currency,p_environment:mode});
-  if(support&&mode==='live')await purchaseConfirmation(order);
+  if(mode==='live')await purchaseConfirmation(order);
   return outcome;
  }
  async function withdraw(req){
-  if(!support||mode!=='live'||!configured()||!supporterMailConfigured(env))fail(503,'Der Online-Widerruf ist gerade nicht verfügbar.');
+  if(mode!=='live'||!configured()||!supporterMailConfigured(env))fail(503,'Der Online-Widerruf ist gerade nicht verfügbar.');
   const data=await input(req),{reference,fullName,email}=data??{};
   if(typeof reference!=='string'||!((UUID.test(reference.trim())||PROVIDER_ID.test(reference.trim().toUpperCase())))
      ||typeof fullName!=='string'||fullName.trim().length<2||fullName.trim().length>120||/[\r\n]/.test(fullName)
      ||typeof email!=='string'||email.length>254||!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))
    fail(400,'Bitte prüfe deinen Namen, deine Bestellreferenz und deine Konto-E-Mail-Adresse.');
-  const entry=await rpc('dv_submit_supporter_withdrawal',{p_purchase:reference.trim(),p_name:fullName.trim(),p_email:email.trim()});
+  const entry=await rpc(support?'dv_submit_supporter_withdrawal':'dv_submit_shard_withdrawal81',{p_purchase:reference.trim(),p_name:fullName.trim(),p_email:email.trim()});
   if(!entry)fail(404,'Wir konnten die Bestellung mit diesen Angaben nicht zuordnen. Prüfe die Bestellreferenz und deine Konto-E-Mail-Adresse.');
   const confirmation=['Eingangsbestätigung für deinen Widerruf','Bestellung '+entry.orderId,
    'Name: '+entry.fullName,'Kontakt: '+entry.email,'Eingang: '+berlinTime(entry.receivedAt),
-   'Erklärung: Ich widerrufe den Vertrag über den Kauf dieses Supporter-Pakets.','Referenz '+entry.reference].join('\n');
+   'Erklärung: Ich widerrufe den Vertrag über den Kauf '+(support?'dieses Supporter-Pakets.':'dieser Shards.'),'Referenz '+entry.reference].join('\n');
   let emailSent=Boolean(entry.sentAt);
   if(!emailSent){
    try{await confirmByMail('withdrawal',entry.reference,entry.email,'MemeX Duelverse · Dein Widerruf ist eingegangen',confirmation);emailSent=true;}
@@ -129,7 +131,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
    let available=enabled();
    if(available&&mode==='sandbox'){try{available=(await account(req))===testUser;}catch{available=false;}}
    return reply({enabled:available,environment:mode,clientId:available?credential('CLIENT_ID'):null,packs,
-    ...(support&&mode==='live'?{canRestore:supporterServiceReady()}:{})});
+    ...(mode==='live'?{canRestore:canRestoreLive()}:{})});
   }
   if(support&&!supporterServiceReady())fail(503,'Supporter checkout is currently unavailable.');
   if(!key)fail(503,'Payments are not available yet.');
@@ -143,7 +145,7 @@ export function createPaymentHandler81({env,fetcher=fetch,product='shards'}){
    return reply({orders});
   }
   if(req.method!=='POST')fail(405,'POST required.');
-  if(!enabled()&&(!support||operation!=='capture'))fail(503,support?'Supporter purchases are currently unavailable.':'Shard payments are not available yet.');
+  if(!enabled()&&!(operation==='capture'&&canRestoreLive()))fail(503,support?'Supporter purchases are currently unavailable.':'Shard payments are not available yet.');
   if(mode==='sandbox'&&uid!==testUser)fail(403,'This payment test is private.');
   const data=await input(req);
   if(operation==='create'){

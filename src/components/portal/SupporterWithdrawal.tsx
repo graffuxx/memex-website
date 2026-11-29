@@ -5,7 +5,7 @@ import {SUPPORTER_SELLER} from '../../../public/game/platform/supporter-withdraw
 
 type Receipt={confirmation:string;emailSent:boolean};
 
-export default function SupporterWithdrawal(){
+export default function SupporterWithdrawal({product="supporter"}:{product?:"supporter"|"shards"}){
  const pending=useRef(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState<Receipt|null>(null);
 
@@ -17,7 +17,7 @@ export default function SupporterWithdrawal(){
   setBusy(true);
   setError('');
   try{
-   const response=await fetch('/api/support/checkout/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},
+   const response=await fetch(product==='shards'?'/api/shop/paypal/withdraw':'/api/support/checkout/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({reference:fields.get('reference'),fullName:fields.get('fullName'),email:fields.get('email')})});
    const result=await response.json();
    if(!response.ok)throw Error(result.error||'Der Widerruf konnte nicht übermittelt werden.');

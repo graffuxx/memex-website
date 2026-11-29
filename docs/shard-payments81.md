@@ -4,8 +4,8 @@ The approved one-time EUR packages are 150/1.99, 800/9.99 and 1800/19.99.
 `public/game/platform/shard-packs81.mjs` is the public price list. PostgreSQL
 snapshots the approved package; the browser never chooses the credited amount.
 
-Apply `supabase/migrations/202611200007_shard_payments81.sql` after earlier
-migrations. Only service_role can prepare or fulfill purchases. No existing wallet
+Apply `supabase/migrations/202611200007_shard_payments81.sql` and
+`202611290003_shard_withdrawal.sql` after earlier migrations. Only service_role can prepare or fulfill purchases. No existing wallet
 balances, decks, cards or presale records are migrated. Both retired presale
 purchase endpoints now return 410.
 
@@ -22,6 +22,7 @@ NEXT_PUBLIC variable. These settings are server-only:
 - `DV_SHARD_SANDBOX_USER_ID`: required designated account UUID for private tests.
 - Live: existing `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, plus
   `PAYPAL_MERCHANT_ID` and `PAYPAL_WEBHOOK_ID`. All must match one merchant/app.
+  Reuse `SUPPORTER_RESEND_API_KEY` and `SUPPORTER_MAIL_FROM` for the order and withdrawal emails.
 
 Sandbox and live orders are separate. Sandbox is account restricted and cannot
 credit playable Shards. Live requires its own webhook ID before checkout enables.
@@ -43,7 +44,10 @@ The server-owned purchase log stays available after browser storage is cleared.
 
 Verified partial/full refunds proportionally reclaim Shards. Already-spent refunded
 Shards become server-only debt, settled against later purchases; wallet balances
-never become negative. No refund is initiated by this integration.
+never become negative. No refund is initiated by this integration. The Shard shop links to
+`/support/widerruf?product=shards`, where customers can file a withdrawal against
+a verified live order and receive a confirmation. A withdrawal request alone
+does not alter the wallet or trigger a refund.
 
 `tests/shard-payments81.test.mjs` verifies SQL permissions, cross-account isolation,
 receipt tampering, capture recovery, sandbox isolation, refunds/debt and forged
