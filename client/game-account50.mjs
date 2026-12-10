@@ -29,3 +29,10 @@ export async function connectOnline90(id){
  async function send(){try{const data=await invoke(pending);pending=null;localStorage.removeItem(storageKey);return data;}catch(e){if(e.status&&e.status<500&&e.status!==429){pending=null;localStorage.removeItem(storageKey);}throw e;}}
  return {async leave(){const result=await leaveDuelRequest112(id,userId);pending=null;try{localStorage.removeItem(storageKey);if(localStorage.getItem('duelverse.match90.'+userId)===id)localStorage.removeItem('duelverse.match90.'+userId);}catch{}return result;},async poll(version){if(pending)return send();return invoke({op:'poll',id,version,stickers:true});},sticker(slot){return invoke({op:'sticker',id,slot});},async move(version,move){if(pending)return send();pending={op:'move',id,version,requestId:crypto.randomUUID(),move};localStorage.setItem(storageKey,JSON.stringify(pending));return send();}};
 }
+
+// Account settings use the player's session. There is no client round-award RPC.
+export async function readOrUpdateMex(action='read',comments=null){
+ const {data,error}=await auth.rpc('dv_mex_account',{p_action:action,p_comments:comments});
+ if(error)throw error;
+ return data;
+}

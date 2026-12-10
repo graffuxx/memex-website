@@ -1,0 +1,58 @@
+.mex-account,.mex-tutorial{color:#f5eef9}
+.mex-account{display:grid;grid-template-columns: minmax(180px,1fr) minmax(250px,1fr);align-items:center;gap:clamp(16px,5vw,56px);max-width:920px;margin-inline:auto}
+.mex-portal-art{display:grid;place-items:center;min-height:320px;background:radial-gradient(ellipse,#65419f44,transparent 71%)}
+.mex-portal-art .mex-portrait{--mex-width:min(100%,245px)}
+.mex-account-controls{padding:clamp(16px,3vw,26px);background:#151226f0;border:1px solid #7353938c;border-radius:20px}
+.mex-account h1,.mex-tutorial h1{margin:0 0 .45rem;font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.13}
+.mex-meters{display:grid;gap:9px;margin:17px 0}
+.mex-meters label{display:grid;grid-template-columns:70px 1fr 30px;align-items:center;gap:8px;font-size:.88rem}
+.mex-meters meter{width:100%;height:13px;accent-color:#c995ff}
+.mex-meters b{text-align:right;font-variant-numeric:tabular-nums}
+.mex-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mex-account-toggle{display:flex;align-items:center;gap:8px;margin-top:14px}
+.mex-account-toggle input{width:18px;height:18px;accent-color:#b691dd}
+.mex-line{color:#ebd5fe;padding:8px 11px;background:#a982d71c;border-radius:8px}
+.mex-tutorial{max-width:900px;margin-inline:auto}
+.mex-tutorial-guide{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:clamp(10px,2vw,20px);background:#141228f2;border:1px solid #76569d;border-radius:18px}
+.mex-tutorial-guide .mex-portrait{--mex-width:68px}
+.mex-tutorial-guide p{margin:0 0 8px}
+.mex-tutorial-table{margin-top:16px;overflow:hidden;border:1px solid #715499a0;border-radius:18px;background:radial-gradient(ellipse,#3f2a6b93,#101023ee 75%)}
+.mex-tutorial-score{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;color:#d9ceeb;background:#151226}
+.mex-tutorial-score b:first-child{color:#83f5b4}
+.mex-tutorial-score b:last-child{color:#ff95a7}
+.mex-tutorial-board{position:relative;width:min(100%,630px);aspect-ratio:1.3;margin:auto;background:url('/game/assets/arenas/home-rift-v25/arena.webp') center / 100% 100% no-repeat}
+.mex-tile{position:absolute;width:18%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center}
+.mex-tile::before,.mex-tile::after{content:'';position:absolute;inset:0;clip-path:polygon(50% 1%,92% 25%,92% 75%,50% 99%,8% 75%,8% 25%);pointer-events:none}
+.mex-tile::before{background:#5b4b88}
+.mex-tile::after{inset:2px;background:#1a1936}
+.mex-tile[data-owner="0"]::before{background:#76e3a8}
+.mex-tile[data-owner="1"]::before{background:#ff899d}
+.mex-tile[data-target="true"]::before{background:#ffe5a0}
+.mex-tile[data-target="true"]::after{background:#4b3551}
+.mex-tile[data-flipped="true"] .duelverse-card{animation:mex-card-turn .46s ease-out both}
+.mex-tile .duelverse-card,.mex-tile button,.mex-tile .mex-block,.mex-tile .mex-owner{position:relative;z-index:1}
+.mex-tile .duelverse-card{width:94%;height:auto}
+.mex-tile button{width:86%;height:84%;color:#ffe7a4;font-size:clamp(15px,4vw,36px);background:transparent;border:0;cursor:pointer}
+.mex-tile .mex-block{color:#c6a9ee;font-size:clamp(13px,3vw,25px)}
+.mex-tile .mex-owner{position:absolute;top:3%;left:44%;font-size:clamp(6px,1vw,12px);color:#afffd1;text-shadow:0 0 3px #000}
+.mex-tile[data-owner="1"] .mex-owner{color:#ff9dad}
+.mex-tutorial-hand{display:flex;min-height:64px;justify-content:center;gap:8px;padding:8px;background:#151226}
+.mex-tutorial-hand button{width:clamp(49px,12vw,80px);padding:3px;border:1px solid #9176b57a;background:#221a3d;border-radius:8px;cursor:pointer}
+.mex-tutorial-hand button:disabled{opacity:.42;cursor:default}
+.mex-tutorial-hand button[aria-pressed="true"],.mex-tutorial-hand button:not(:disabled):hover{border-color:#ffdf89}
+.mex-tour-links{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.mex-tour-links a{flex:1;min-width:120px;padding:10px 12px;color:#fae3b4;background:#211733;border:1px solid #76569d;border-radius:8px}
+.mex-tour-links a span{display:block;color:#dbcbef;font-size:.86rem}
+.mex-account button:focus-visible,.mex-tutorial button:focus-visible,.mex-account input:focus-visible{outline:2px solid #ffe39e;outline-offset:3px}
+@keyframes mex-card-turn{0%{transform:rotateY(180deg);filter:brightness(.7)}100%{transform:none;filter:none}}
+@media(max-width:640px){.mex-account{grid-template-columns:1fr;gap:8px}.mex-portal-art{min-height:0}.mex-portal-art .mex-portrait{--mex-width:145px}.mex-tutorial-guide{grid-template-columns:auto minmax(0,1fr);gap:10px}.mex-tutorial-guide>.player-quiet-link{grid-column:2}.mex-tutorial-guide .mex-portrait{--mex-width:50px}}
+@media(prefers-reduced-motion:reduce){.mex-tile[data-flipped="true"] .duelverse-card{animation:none}}
+.mex-tutorial-guide h1,.mex-tutorial-guide button,.mex-tutorial-hand button,.mex-tile button{scroll-margin-block:125px 30px}
+@media(min-width:980px){
+ .mex-tutorial:has(.mex-tutorial-table){max-width:1120px;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(245px,1fr);align-items:start;gap:15px}
+ .mex-tutorial:has(.mex-tutorial-table) .mex-tutorial-guide{grid-row:1;grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+ .mex-tutorial:has(.mex-tutorial-table) .mex-tutorial-guide .mex-portrait{--mex-width:90px;align-self:center}
+ .mex-tutorial:has(.mex-tutorial-table) .mex-tutorial-guide .player-quiet-link{align-self:flex-end}
+ .mex-tutorial-table{grid-column:1;grid-row:1;margin-top:0}
+ .mex-tour-links{grid-column:1/-1;margin-top:3px}
+}

@@ -13,7 +13,9 @@ import {mountPlayerPresence85} from './player-presence85.mjs?v=cash-cow-supporte
 import {SOLO_LEVELS84,soloOpponent84,localSolo84} from '../platform/solo84.mjs?v=booster-classes-140';
 import {soloAction84} from './solo-ai84.mjs?v=hand-effects-46';
 import {attackWins} from '../platform/elements53.mjs?v=tie-break-63';
-import {connectAccountGame,leaveStoredAccount112} from '../platform/account-client50.mjs?v=identity-85';
+import {connectAccountGame,leaveStoredAccount112,readOrUpdateMex} from '../platform/account-client50.mjs?v=mex-companion';
+import {bindDuelMex} from './mex-duel.mjs?v=mex-emoji-props';
+const mex=bindDuelMex(readOrUpdateMex);
 import {readPlayDeck,applyPortalDecks,defaultPlayDeck} from '../platform/deck-bridge.mjs?v=hand-effects-46';
 import {bindStartDuelDialog} from './start-duel-dialog18.mjs?v=arena-start-duel';
 import {roundStarter} from './start-duel18.mjs';
@@ -229,7 +231,7 @@ async function playAction(a,token,serverNext=null){
  }
  for(const {uid,owner} of draws){audio.play('draw');if(!await view.draw(uid,owner)||token!==epoch)return false;}
  if(next.last.event!==null){view.eventChange();announce('Feldwechsel · neue Resonanz');audio.play('event');}
- if(game.finished){$('arenaMessage').classList.remove('active');ceremony.finish(token,{round,match:isMatch(),results:roundResults,score:scores(game),motion:$('motion').checked,autoContinueMs:series113(roundResults).finished?5000:8000});if(accountGame){const awarded=accountSnapshot?.state.awards[round-1]??0;$('gameRoundReward').hidden=false;$('gameRoundReward').textContent='+'+awarded+' Pixels'+(awarded===5?' · +100 XP':'')+' · Runde '+round+' gutgeschrieben';}}
+ if(game.finished){if(accountGame&&accountSnapshot?.award>0)mex.round(game.winner===null?'draw':game.winner===0?'win':'loss',round);$('arenaMessage').classList.remove('active');ceremony.finish(token,{round,match:isMatch(),results:roundResults,score:scores(game),motion:$('motion').checked,autoContinueMs:series113(roundResults).finished?5000:8000});if(accountGame){const awarded=accountSnapshot?.state.awards[round-1]??0;$('gameRoundReward').hidden=false;$('gameRoundReward').textContent='+'+awarded+' Pixels'+(awarded===5?' · +100 XP':'')+' · Runde '+round+' gutgeschrieben';}}
  return true;
 }
 async function cycle(a,showPreview=false,fromTimeout=false){if(!fromTimeout&&expireTurn())return;if(busy||game.finished||!a)return;const token=epoch;if(!fromTimeout)afkStreak129=0;busy=true;
@@ -245,7 +247,7 @@ async function confirm(){if(expireTurn()||busy)return;if(mode!=='shift'){if(plan
 async function reset({preserveSeries=false}={}){
  if(!view||accountFailed)return;const token=++epoch;finishDraw?.(0);startDialog.cancel();ceremony.cancel();
  cancelHandDrag();
- view.cancel();flipCombo.clear();audio.cancel();clearTimeout(messageTimer);$('arenaMessage').classList.remove('active');
+ mex.clearRound();view.cancel();flipCombo.clear();audio.cancel();clearTimeout(messageTimer);$('arenaMessage').classList.remove('active');
  if(!preserveSeries){afkStreak129=0;round=1;roundResults=[];matchSeed=freshMatchSeed(matchSeed);firstStarter=null;}
  busy=true;clear();phase=isMatch()&&!preserveSeries?'opening':'dealing';notice=phase==='opening'?'Spielt das Startrecht aus.':'Neue Karten werden ausgeteilt.';
  let accountData=null;
@@ -321,9 +323,12 @@ async function setSound(value){if(mutedTest)return;soundWanted=Boolean(value);tr
 $('arenaSound').onclick=()=>setSound(!soundWanted);$('soundEnabled').onchange=()=>setSound($('soundEnabled').checked);$('soundVolume').oninput=()=>audio.setVolume(Number($('soundVolume').value)/100);$('ambientEnabled').onchange=()=>audio.setAmbient($('ambientEnabled').checked);$('soundTest').onclick=async()=>{await setSound(true);if(audio.running){audio.test();}};
 try{
  accountGame=await connectAccountGame({sandbox:Boolean(practice)||portalDeck.source==='sandbox'});
+ if(accountGame)mex.connect();
  if(accountGame){const chosen=accountGame.profile.decks.find(d=>d.id===portalDeck.deckId)??accountGame.profile.decks.find(d=>d.active)??accountGame.profile.decks[0];if(!chosen)throw Error('Bitte zuerst ein gültiges 15-Karten-Deck speichern.');portalDeck={...chosen,deckId:chosen.id,source:'account'};accountResume=accountGame.resumed&&accountGame.resumed.state.deck.id===chosen.id&&JSON.stringify(accountGame.resumed.state.deck.cards)===JSON.stringify(chosen.cards)?accountGame.resumed:null;accountWallet(accountGame.profile.wallet);$('gameSessionNote84').textContent='KI-Duell · servergeprüfte Pixel-Belohnungen';$('gameWallet').hidden=false;$('gameAccountInfo').hidden=false;$('accountDeckName').textContent=chosen.name;$('sceneMode').value='match';$('autoDemo').hidden=true;window.addEventListener('focus',()=>void accountGame.refreshWallet().then(accountWallet).catch(()=>{}));}
  else if(practice){document.body.dataset.soloMode=practice.mode;$('sceneMode').value='match';$('gameAccountInfo').hidden=false;$('accountDeckName').textContent=portalDeck.name;$('gameAccountInfo').querySelector('small').textContent=(practice.mode==='deck-test'?'Deck-Test':'Training')+' · '+SOLO_LEVELS84.find(l=>l.id===practice.difficulty).name+' · '+(practice.timed?'90 Sekunden pro Zug':'ohne Zeitlimit')+' · keine Pixel-Belohnungen';$('practiceHint84').hidden=false;$('autoDemo').hidden=true;$('gameSessionNote84').textContent='Freies Training gegen KI · keine Währungsbelohnungen';}else{$('guestRewardNote').hidden=false;}
  view=await createTableView(stage,svg,{onConfirmPlacement:confirm,getMusicTimeline:()=>audio.getMusicTimeline(),onResize:({own,opponent,height})=>{for(const [id,p,y] of [['ownDeckLabel',own,height-24],['enemyDeckLabel',opponent,82]]){$(id).style.left=p.x+'px';$(id).style.top=(p.labelY??y)+'px';}}});view.setMotion($('motion').checked);stage.dataset.motion=$('motion').checked?'on':'off';await view.setArena(PLAYABLE_ARENA112);audio.setArena(PLAYABLE_ARENA112);$('loadStatus').hidden=true;await reset();}catch(error){$('loadStatus').hidden=false;$('loadStatus').querySelector('strong').textContent='Der Spieltisch konnte nicht geladen werden.';$('loadStatus').querySelector('span').textContent='Bitte die Seite neu laden.';console.error(error);$('gameAccountError').hidden=false;$('gameAccountErrorText').textContent=error.message;}
 clockInterval=setInterval(()=>{renderClock();expireTurn();},250);
 document.addEventListener('visibilitychange',()=>{renderClock();expireTurn();});
 window.addEventListener('pagehide',e=>{if(!e.persisted){epoch++;startDialog.cancel();ceremony.dispose();document.removeEventListener('pointerdown',unlockSound,true);document.removeEventListener('keydown',unlockSound,true);clearInterval(clockInterval);clearTimeout(messageTimer);audio.dispose();view?.dispose();}});
+
+window.addEventListener('pagehide',event=>{if(!event.persisted)mex.close();});

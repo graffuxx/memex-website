@@ -1,0 +1,37 @@
+.mex-portrait{position:relative;display:grid;place-items:center;isolation:isolate;width:var(--mex-width,100px);aspect-ratio:2/3;margin:auto}
+.mex-portrait img,.mex-portrait canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.mex-portrait canvas{pointer-events:none}
+@keyframes mex-laugh{23%{transform:translateY(-12px) rotate(5deg)}49%{transform:translateY(2px) rotate(-4deg)}72%{transform:translateY(-6px) rotate(2deg)}}
+@keyframes mex-sleep{50%{transform:translateY(3px) rotate(-2.2deg);filter:brightness(.88)}}
+.mex-duel{position:fixed;right:16px;bottom:15px;z-index:12;color:#fff4fb;max-width:min(310px,calc(100vw - 32px))}
+.mex-duel [hidden]{display:none!important}
+.mex-duel-toggle,.mex-duel-panel button{cursor:pointer;color:inherit;background:#211733;border:1px solid #9876bb90;border-radius:10px;padding:8px 11px;font:inherit}
+.mex-duel-toggle{display:flex;align-items:center;margin-left:auto;gap:7px;min-height:44px}
+.mex-duel-toggle .mex-portrait{--mex-width:23px;margin:0}
+.mex-duel-panel,.mex-duel-note{padding:10px 12px;border:1px solid #8463af;background:#171226f7;border-radius:12px;box-shadow:0 10px 24px #08071880;margin-bottom:8px}
+.mex-duel-panel label{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.mex-duel-panel input{accent-color:#c49bff}
+.mex-duel-note{max-width:28ch;margin-left:auto}
+.mex-portrait :focus-visible,.mex-duel :focus-visible{outline:2px solid #ffe39e;outline-offset:3px}
+
+.mex-portrait .mex-shell{z-index:1;mask-image:linear-gradient(#000 48%,transparent 73%)}
+.mex-portrait .mex-nebula{position:absolute;inset:0;pointer-events:none;background:url('/game/assets/mex/nebula.png') center / contain no-repeat;mask-image:linear-gradient(transparent 48%,#000 73%);transform-origin:53% 54%;animation:mex-nebula-drift 8.3s ease-in-out infinite alternate}
+.mex-portrait .mex-face{z-index:2;inset:auto;left:26.953125%;top:15.8854167%;width:42.96875%;height:21.3541667%;image-rendering:auto}
+.mex-motion{animation:mex-quiet-float 5.2s ease-in-out infinite}
+.mex-motion[data-face="sleepy"]{animation:mex-sleep 6.1s ease-in-out infinite}
+.mex-motion[data-face="laugh"]{animation:mex-cackle 1.46s cubic-bezier(.36,.1,.25,1) both,mex-quiet-float 5.2s ease-in-out 1.46s infinite}
+.mex-motion[data-face="mischief"]{animation:mex-side-eye 1.4s ease-in-out both,mex-quiet-float 5.2s ease-in-out 1.4s infinite}
+.mex-motion[data-face="cheer"]{animation:mex-laugh .78s ease-in-out,mex-quiet-float 5.2s ease-in-out .78s infinite}
+@keyframes mex-nebula-drift{0%{transform:translateX(-1%) skewX(-1.6deg);opacity:.94}100%{transform:translateX(1%) skewX(1.6deg);opacity:1}}
+@keyframes mex-quiet-float{50%{transform:translateY(-3px) rotate(.65deg)}}
+@keyframes mex-cackle{12%{transform:translateY(2px) scale(1.05,.95)}25%{transform:translateY(-10px) rotate(4deg) scale(.96,1.055)}42%{transform:translateY(-1px) rotate(-2.2deg) scale(1.045,.965)}57%{transform:translateY(-7px) rotate(2.5deg) scale(.98,1.03)}74%{transform:translateY(-1px) rotate(-1.5deg) scale(1.02,.985)}}
+@keyframes mex-side-eye{27%{transform:translate(-3px,-4px) rotate(-3deg)}53%{transform:translate(3px,-2px) rotate(2deg)}78%{transform:translateY(-1px) rotate(-1deg)}}
+
+.mex-portrait[data-face="sarcastic"]::before,.mex-portrait[data-face="angelic"]::before{content:"";position:absolute;z-index:3;inset:0 0 auto;height:30%;pointer-events:none;background-position:center;background-repeat:no-repeat;background-size:100% 100%;transform-origin:50% 70%;animation:mex-prop-pop .36s cubic-bezier(.22,.72,.24,1.31) both}
+.mex-portrait[data-face="sarcastic"]::before{background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22h%22%20x2%3D%22.35%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23ffb78d%22%2F%3E%3Cstop%20offset%3D%22.47%22%20stop-color%3D%22%23f05078%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%236c2154%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke-linejoin%3D%22round%22%3E%3Cpath%20transform%3D%22translate%28-8%20-4%29%22%20d%3D%22M109%20147C92%20137%2076%20101%2089%2065c3-8%209-16%2012-17-1%2020%203%2035%2014%2046%207%208%2019%2014%2033%2017-11%2013-27%2021-39%2036Z%22%20fill%3D%22%23421637%22%20stroke%3D%22%2335112b%22%20stroke-width%3D%228%22%2F%3E%3Cpath%20transform%3D%22translate%28-8%20-4%29%22%20d%3D%22M109%20147C92%20137%2076%20101%2089%2065c3-8%209-16%2012-17-1%2020%203%2035%2014%2046%207%208%2019%2014%2033%2017-11%2013-27%2021-39%2036Z%22%20fill%3D%22url%28%23h%29%22%20stroke%3D%22%23ff9f93%22%20stroke-width%3D%222.6%22%2F%3E%3Cpath%20d%3D%22M259%2094c19-9%2038-31%2045-59%208%206%2013%2019%2013%2031%201%2021-7%2040-20%2058-9-13-24-25-38-30Z%22%20fill%3D%22%23421637%22%20stroke%3D%22%2335112b%22%20stroke-width%3D%228%22%2F%3E%3Cpath%20d%3D%22M259%2094c19-9%2038-31%2045-59%208%206%2013%2019%2013%2031%201%2021-7%2040-20%2058-9-13-24-25-38-30Z%22%20fill%3D%22url%28%23h%29%22%20stroke%3D%22%23ff9f93%22%20stroke-width%3D%222.6%22%2F%3E%3Cpath%20d%3D%22M92%2073q-3%2027%2016%2048m200-61q1%2023-19%2042%22%20stroke%3D%22%23ffb29c%22%20stroke-width%3D%223.7%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.8%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E');filter:drop-shadow(0 1px 5px #fa49738c)}
+.mex-portrait[data-face="angelic"]::before{top:2.4%;background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20180%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff5c3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffb74e%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20transform%3D%22rotate%28-8%20195%2034%29%22%20fill%3D%22none%22%3E%3Cellipse%20cx%3D%22195%22%20cy%3D%2234%22%20rx%3D%2266%22%20ry%3D%2215%22%20stroke%3D%22%23ff9c3c%22%20stroke-width%3D%2211%22%20opacity%3D%22.37%22%2F%3E%3Cellipse%20cx%3D%22195%22%20cy%3D%2234%22%20rx%3D%2266%22%20ry%3D%2215%22%20stroke%3D%22url%28%23a%29%22%20stroke-width%3D%225.6%22%2F%3E%3Cpath%20d%3D%22M137%2028q56-20%20105-5%22%20stroke%3D%22%23fff9d6%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23fff3bc%22%20d%3D%22M278%2017l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%22%2F%3E%3C%2Fsvg%3E');filter:drop-shadow(0 0 6px #ffc05baf);animation:mex-prop-pop .38s cubic-bezier(.22,.72,.24,1.31) both,mex-halo-bob 2.5s ease-in-out .38s infinite}
+@keyframes mex-prop-pop{0%{opacity:0;transform:translateY(8%) scale(.66)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mex-halo-bob{50%{transform:translateY(-3%) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){
+ .mex-motion,.mex-motion[data-face],.mex-portrait .mex-nebula,.mex-portrait[data-face="sarcastic"]::before,.mex-portrait[data-face="angelic"]::before{animation:none}
+}
