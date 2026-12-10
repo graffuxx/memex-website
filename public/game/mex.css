@@ -8,6 +8,8 @@
 .mex-duel-toggle,.mex-duel-panel button{cursor:pointer;color:inherit;background:#211733;border:1px solid #9876bb90;border-radius:10px;padding:8px 11px;font:inherit}
 .mex-duel-toggle{display:flex;align-items:center;margin-left:auto;gap:7px;min-height:44px}
 .mex-duel-toggle .mex-portrait{--mex-width:23px;margin:0}
+.mex-duel:has(.mex-duel-note:not([hidden])) .mex-duel-toggle .mex-portrait,
+.mex-duel:has(.mex-duel-panel:not([hidden])) .mex-duel-toggle .mex-portrait{--mex-width:clamp(72px,18svh,118px);position:absolute;right:5px;bottom:calc(100% + 2px);pointer-events:none}
 .mex-duel-panel,.mex-duel-note{padding:10px 12px;border:1px solid #8463af;background:#171226f7;border-radius:12px;box-shadow:0 10px 24px #08071880;margin-bottom:8px}
 .mex-duel-panel label{display:flex;align-items:center;gap:6px;margin-bottom:7px}
 .mex-duel-panel input{accent-color:#c49bff}
