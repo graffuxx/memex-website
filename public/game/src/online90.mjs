@@ -12,7 +12,7 @@ import {bindDuelExit112} from './duel-exit112.mjs?v=private-rematch';
 import {duelResultUrl,isDuelId,rematchDeckUrl} from '../platform/duel-rematch.mjs';
 import {PLAYABLE_ARENA112} from '../platform/arena-availability112.mjs';
 import {connectOnline90,readOrUpdateMex} from '../platform/account-client50.mjs?v=mex-companion';
-import {bindDuelMex} from './mex-duel.mjs?v=mex-emoji-props';
+import {bindDuelMex} from './mex-duel.mjs?v=mex-chat-v1';
 import {bindDuelStickers} from './duel-stickers.mjs?v=make-it-rain';
 import {createTableView} from './table-demo-view-hand17.mjs?v=hand-effects-46';
 import {previewEffect,abilityDescription,aimsAbility,turnsCards,ABILITIES,twistTargets,rageTargets,dashTargets,eventFields,fieldText,nextEvent} from './table-demo-rules.mjs?v=hand-effects-46';

@@ -1,5 +1,6 @@
 import {bindMexFace} from './mex-face.mjs?v=mex-emoji-props';
 import {buildMexSpeech} from './mex-performance.mjs';
+import {mountMexChat} from './mex-chat-ui.mjs?v=mex-chat-v1';
 import {MEX_ART,mexJoke,mexMoodFace,mexRoundComment} from '../platform/mex-presenter.mjs';
 
 export function bindDuelMex(readOrUpdate){
@@ -13,6 +14,7 @@ export function bindDuelMex(readOrUpdate){
    <label><input type="checkbox" disabled> Spontaneous comments</label>
    <button type="button" class="mex-duel-joke">Tell a joke</button>
    <a href="/account/private/mex">Care for Mex</a>
+   <details class="mex-chat-disclosure"><summary>Ask Mex</summary><div class="mex-duel-chat"></div></details>
    <p role="status" class="mex-duel-status" hidden></p>
   </div>
   <button type="button" class="mex-duel-toggle" aria-expanded="false">
@@ -37,16 +39,24 @@ export function bindDuelMex(readOrUpdate){
   motion.dataset.face=next;
   faceTimer=setTimeout(()=>{face=null;motion.dataset.face=mexMoodFace(pet);},duration);
  }
- function speak(message,automaticComment=false){
+ function speak(message,automaticComment=false,showNote=true){
   clearTimeout(commentTimer);
   automatic=automaticComment;
   spoken=message;beat++;
   note.textContent=message;
-  note.hidden=false;
+  note.hidden=!showNote;
   const duration=buildMexSpeech(message).duration;
   commentTimer=setTimeout(()=>{note.hidden=true;spoken='';},Math.max(4200,duration+1650));
   return duration;
  }
+ let chatTalkingUntil=0;
+ const disposeChat=mountMexChat(panel.querySelector('.mex-duel-chat'),{mode:'duel',onAnswer(reply){
+  clearTimeout(jokeTimer);jokeTimer=undefined;
+  const duration=speak(reply.text,false,false)+450;
+  chatTalkingUntil=performance.now()+duration;
+  expression(reply.expression,duration);
+ }});
+ panel.addEventListener('keydown',event=>event.stopPropagation());
  async function refresh(){
   if(closed)return null;
   const ticket=++sequence;
@@ -100,19 +110,19 @@ export function bindDuelMex(readOrUpdate){
  return {
   connect(){if(!seatsLoaded){seatsLoaded=true;void refresh();}},
   round(outcome,round){
-   if(!seatsLoaded||closed)return;
+   if(!seatsLoaded||closed||performance.now()<chatTalkingUntil)return;
    const marker={};pendingRound=marker;
    if(jokeTimer===undefined)expression(outcome==='win'?'cheer':'thinking');
    if(changePending)return;
    void refresh().then(next=>{
-    if(closed||pendingRound!==marker||!next?.commentsEnabled||jokeTimer!==undefined||(!note.hidden&&!automatic))return;
+    if(closed||pendingRound!==marker||!next?.commentsEnabled||jokeTimer!==undefined||performance.now()<chatTalkingUntil||(!note.hidden&&!automatic))return;
     speak(mexRoundComment(outcome,round-1),true);
    });
   },
   clearRound(){pendingRound=null;if(automatic){clearTimeout(commentTimer);note.hidden=true;spoken='';}},
   close(){
    closed=true;pendingRound=null;clearTimeout(commentTimer);clearTimeout(jokeTimer);clearTimeout(faceTimer);
-   disposeFace?.();root.remove();
+   disposeFace?.();disposeChat();root.remove();
   }
  };
 }

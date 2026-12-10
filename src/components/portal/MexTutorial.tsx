@@ -3,6 +3,8 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import GameCardFace from './GameCardFace';
 import MexPortrait from './MexPortrait';
+import MexChatPanel from './MexChatPanel';
+import {buildMexSpeech} from '../../../public/game/src/mex-performance.mjs';
 import {DEFINITIONS,getVariant,RARITIES} from '../../../public/game/platform/catalog.mjs';
 import {CELLS} from '../../../public/game/src/rules.mjs';
 import {MEX_LESSONS,mexTutorialReply,mexTutorialScore,mexTutorialTurn,startMexTutorial} from '../../../public/game/platform/mex-tutorial.mjs';
@@ -23,10 +25,13 @@ export default function MexTutorial(){
  const [selected,setSelected]=useState(false),[feedback,setFeedback]=useState('');
  const [flipped,setFlipped]=useState<string[]>([]),[boostedUid,setBoostedUid]=useState<string|null>(null);
  const heading=useRef<HTMLHeadingElement>(null);
+ const [chat,setChat]=useState<{expression:string;line:string;scene:string;beat:number}|null>(null);
+ const chatBeat=useRef(0),chatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const lesson=MEX_LESSONS[step],scores=mexTutorialScore(game),hand=game.players[0].hand;
  const complete=stage==='complete';
 
  useEffect(()=>{if(stage!=='intro')heading.current?.focus({preventScroll:true});},[stage,step]);
+ useEffect(()=>()=>{if(chatTimer.current)clearTimeout(chatTimer.current);},[]);
 
  function next(){
   setFeedback('');setSelected(false);setFlipped([]);setBoostedUid(null);
@@ -48,10 +53,12 @@ export default function MexTutorial(){
   :complete?`You own ${scores[0]} cards. Mex has ${scores[1]}. In a full duel, the first to two round wins takes the match.`
   :stage==='place'?lesson.instruction:lesson.result;
  const expression=complete?'cheer':stage==='start'?'angelic':stage==='gesture'&&feedback.startsWith('Scissors cuts')?'sarcastic':stage==='result'?'smile':'curious';
+ const scene=stage+':'+step+':'+feedback;
+ const chatHere=chat?.scene===scene?chat:null;
 
  return <section className="portal-section top-space mex-tutorial" aria-labelledby="mex-tutorial-title">
   <div className="mex-tutorial-guide">
-   <MexPortrait expression={expression} line={feedback&&stage!=='result'?feedback:line}/>
+   <MexPortrait expression={chatHere?.expression??expression} line={chatHere?.line??(feedback&&stage!=='result'?feedback:line)} beat={chatHere?.beat}/>
    <div>
     <h1 id="mex-tutorial-title" ref={heading} tabIndex={-1}>{title}</h1>
     <p>{line}</p>
@@ -68,6 +75,14 @@ export default function MexTutorial(){
    </div>
    <a className="player-quiet-link" href="/play">{complete?'Back to Play':'Exit tutorial'}</a>
   </div>
+  <details id="mex-tutorial-chat" className="mex-chat-disclosure">
+   <summary>Ask Mex</summary>
+   <MexChatPanel onAnswer={reply=>{
+    if(chatTimer.current)clearTimeout(chatTimer.current);
+    setChat({expression:reply.expression,line:reply.text,scene,beat:++chatBeat.current});
+    chatTimer.current=setTimeout(()=>setChat(null),buildMexSpeech(reply.text).duration+550);
+   }}/>
+  </details>
 
   {(stage==='place'||stage==='result'||complete)&&<div className="mex-tutorial-table">
    <div className="mex-tutorial-score"><b>● You {scores[0]}</b><span>{complete?'Round complete':`Move ${step+1} of 4`}</span><b>◆ Mex {scores[1]}</b></div>

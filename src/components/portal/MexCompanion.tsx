@@ -5,6 +5,7 @@ import {supabase} from '@/lib/supabaseClient';
 import usePlayerCollection from './usePlayerCollection';
 import {PlayerAreaGate} from './PlayerArea';
 import MexPortrait from './MexPortrait';
+import MexChatPanel from './MexChatPanel';
 import {mexJoke,mexMoodFace,mexReaction} from '../../../public/game/platform/mex-presenter.mjs';
 import {buildMexSpeech} from '../../../public/game/src/mex-performance.mjs';
 
@@ -19,7 +20,7 @@ export default function MexCompanion(){
 function CompanionPanel(){
  const {userId}=usePlayerCollection();
  const [pet,setPet]=useState<Pet|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [reaction,setReaction]=useState<{face:string;line:string;voiced:boolean;beat:number}|null>(null);
+ const [reaction,setReaction]=useState<{face:string;line:string;voiced:boolean;beat:number;chat:boolean}|null>(null);
  const generation=useRef(0),jokeIndex=useRef(0),goofIndex=useRef(0),lock=useRef(false),beat=useRef(0);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
 
@@ -43,8 +44,8 @@ function CompanionPanel(){
   return()=>{alive=false;generation.current++;if(timer.current)clearTimeout(timer.current);timer.current=null;};
  },[userId]);
 
- function perform(face:string,line:string,voiced=true){
-  setReaction({face,line,voiced,beat:++beat.current});
+ function perform(face:string,line:string,voiced=true,chat=false){
+  setReaction({face,line,voiced,beat:++beat.current,chat});
  }
  function finishAfter(duration:number,line:string){
   timer.current=setTimeout(()=>{timer.current=null;perform('',line,false);},duration);
@@ -114,9 +115,17 @@ function CompanionPanel(){
      <button type="button" className="button glass" disabled={busy||pet.sleeping} onClick={goof}>Goof around</button>
     </div>
     <label className="mex-account-toggle"><input type="checkbox" checked={pet.commentsEnabled} disabled={busy} onChange={event=>void act('comments',event.target.checked)}/> Spontaneous comments</label>
-    <p className="mex-line" role="status">{reaction?.line??(pet.sleeping?'Mex is taking a nap.':'Finishing a round cheers Mex up.')}</p>
+    {!reaction?.chat&&<p className="mex-line" role="status">{reaction?.line??(pet.sleeping?'Mex is taking a nap.':'Finishing a round cheers Mex up.')}</p>}
    </>}
    {error&&<p role="alert">{error} {!pet&&<button type="button" onClick={()=>void act('read')} disabled={busy}>Retry</button>}</p>}
+   <details className="mex-chat-disclosure">
+    <summary>Ask Mex</summary>
+    <MexChatPanel onAnswer={reply=>{
+     if(timer.current)clearTimeout(timer.current);
+     perform(reply.expression,reply.text,true,true);
+     timer.current=setTimeout(()=>{timer.current=null;setReaction(null);},buildMexSpeech(reply.text).duration+450);
+    }}/>
+   </details>
    <a className="player-quiet-link" href="/play?mode=tutorial">Play the tutorial with Mex</a>
   </div>
  </section>;
