@@ -11,6 +11,7 @@ import {FRAME_LAYOUT} from '../../../public/game/src/card-layout21.mjs';
 import {editionProgress131} from '../../../public/game/platform/edition-catalog131.mjs';
 import {COLLECTION_QUESTS129} from '../../../public/game/platform/collection-quests129.mjs';
 import styles from './HowToPlay.module.css';
+import {TUTORIAL_PATH} from '../../lib/seo';
 type Comparison={attack:{base:number};defend:{base:number};flip:boolean};
 const ALPHA131=editionProgress131('alpha');
 const HEX='50,2 92,26 92,74 50,98 8,74 8,26';
@@ -26,7 +27,7 @@ export default function HowToPlayGuide130(){
  const selectExample=(id:string)=>{setActive(id);setPlayed(false);};
  return <div className={styles.guide}>
   <section className={styles.hero} aria-labelledby="guide-title">
-   <div className={styles.heroCopy}><span className={styles.eyebrow}>THE DUELVERSE FIELD GUIDE</span><h1 id="guide-title">Your first flip<br/><em>starts here.</em></h1><p>Place a meme. Win the touching edge.<br/>Turn their card into yours.</p><div className={styles.actions}><a className="button gold" href="#try-a-flip">Try a move</a><Link className="button glass" href="/play?mode=training">Play training</Link></div><div className={styles.heroFacts}><span><b>15</b> cards in your deck</span><span><b>2 + 1</b> Iconics + Prime at most</span><span><b>2</b> round wins to victory</span></div></div>
+   <div className={styles.heroCopy}><span className={styles.eyebrow}>THE DUELVERSE FIELD GUIDE</span><h1 id="guide-title">Your first flip<br/><em>starts here.</em></h1><p>Place a meme. Win the touching edge.<br/>Turn their card into yours.</p><div className={styles.actions}><Link className="button gold" href={TUTORIAL_PATH}>Play Tutorial</Link><a className="button glass" href="#try-a-flip">Try a flip on this page</a></div><div className={styles.heroFacts}><span><b>15</b> cards in your deck</span><span><b>2 + 1</b> Iconics + Prime at most</span><span><b>2</b> round wins to victory</span></div></div>
    <figure className={styles.heroVisual}><img src="/game/assets/guide-v130/arena-gameplay.webp" alt="Actual Duelverse Alpha gameplay: meme cards on the fractured Voidforge hex arena, with your hand in the foreground"/><figcaption><i/> Actual Alpha gameplay <span>Green is yours. Red is theirs.</span></figcaption></figure>
   </section>
   <nav className={styles.chapterNav} aria-label="Guide sections"><a href="#the-basics">The basics</a><a href="#try-a-flip">Try a flip</a><a href="#elements">Elements</a><a href="#glossary">Game terms</a><a href="#abilities">Abilities</a><a href="#your-deck">Your deck</a><a href="#duel-rules">Duel rules</a></nav>
@@ -62,6 +63,6 @@ export default function HowToPlayGuide130(){
    <details><summary>What do I earn by playing?</summary><p>Completed Random rounds against humans or AI grant 5 Pixels for a win and 2 for a loss or draw. A win also grants 100 XP. Private loan decks let you try every released motif without owning it. Borrowing never adds cards to your collection and these decks cannot enter Random. Training and private matches give no rewards. Skill titles and referral qualification require human opponents.</p></details>
    <details><summary>How do collection rewards work?</summary><p>Collect {COLLECTION_QUESTS129.map(q=>q.goal).join(', ')} different motifs to unlock the three portrait-and-title rewards. Finishes do not count as additional motifs. Milestones and already claimed rewards stay recorded, even after dismantling a card.</p><Link href="/account/private/quests">View collection quests</Link></details>
   </div></section>
-  <section className={styles.finalCta}><span className={styles.eyebrow}>LESS THEORY. MORE MEMES.</span><h2>Ready to steal <em>your first card?</em></h2><p>Start in training, then bring your deck to a duel.</p><div className={styles.actions}><Link className="button gold" href="/play?mode=tutorial">Play the tutorial with Mex</Link><Link className="button glass" href="/play">Find a duel</Link></div></section>
+  <section className={styles.finalCta}><span className={styles.eyebrow}>LESS THEORY. MORE MEMES.</span><h2>Ready to steal <em>your first card?</em></h2><p>Play the last four turns of a round with Mex. Place a card, compare the edges that touch, and flip your first opponent card. Then try a duel or keep practising in training.</p><div className={styles.actions}><Link className="button gold" href={TUTORIAL_PATH}>Play Tutorial</Link><Link className="button glass" href="/play?mode=training">Play training</Link><Link className="button glass" href="/play">Find a duel</Link></div></section>
  </div>;
 }
