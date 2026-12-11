@@ -1,4 +1,4 @@
-import {answerMexChat,mexChatSamples,MEX_CHAT_LIMIT} from '../platform/mex-chat.mjs?v=mex-chat-v1';
+import {answerMexChat,mexChatSamples,MEX_CHAT_LIMIT} from '../platform/mex-chat.mjs?v=mex-banter';
 
 const copy={
  en:{title:'Ask Mex',hint:'Game rules, the website and questionable jokes.',duel:'Timer, sound or a joke. No move advice. The timer keeps running.',input:'Ask Mex a question',submit:'Send',hello:'Hey! Need a rule explained or trying to find something?',helloDuel:'I can explain the timer or settings and tell a joke. Your moves are yours.'},
@@ -12,8 +12,8 @@ function element(tag,className='',content){
  return node;
 }
 
-/** @param {HTMLElement} host @param {{mode?:string,language?:string,onAnswer?:(reply:ReturnType<typeof answerMexChat>)=>void}} [options] */
-export function mountMexChat(host,{mode='duel',language='en',onAnswer=()=>{}}={}){
+/** @param {HTMLElement} host @param {{mode?:string,language?:string,compact?:boolean,onAnswer?:(reply:ReturnType<typeof answerMexChat>)=>void,onEscape?:()=>void,onPoke?:(language:string)=>ReturnType<typeof answerMexChat>}} [options] */
+export function mountMexChat(host,{mode='duel',language='en',compact=false,onAnswer=()=>{},onEscape,onPoke}={}){
  const site=mode==='site',context=site?'site':'duel';
  let lang=language==='de'?'de':'en',jokeIndex=0;
  const root=element('section','mex-chat'),heading=element('h3','mex-chat-title'),hint=element('p','mex-chat-hint');
@@ -41,10 +41,18 @@ export function mountMexChat(host,{mode='duel',language='en',onAnswer=()=>{}}={}
   const t=copy[lang];root.lang=lang;
   heading.textContent=t.title;hint.textContent=site?t.hint:t.duel;log.setAttribute('aria-label',t.title);
   input.placeholder=t.input+'…';input.setAttribute('aria-label',t.input);submit.textContent=t.submit;
-  const options=mexChatSamples(context,lang).map(example=>{
-   const button=element('button','mex-chat-sample',example);button.type='button';
+  const short=lang==='de'?['Timer','Ton','Witz']:['Timer','Sound','Joke'];
+  const options=mexChatSamples(context,lang).map((example,index)=>{
+   const button=element('button','mex-chat-sample',compact&&!site?short[index]:example);button.type='button';
+   if(compact&&!site){button.title=example;button.setAttribute('aria-label',example);}
    button.addEventListener('click',()=>ask(example));return button;
   });
+  if(onPoke){
+   const poke=element('button','mex-chat-sample',lang==='de'?'Anstupsen':'Poke');
+   poke.type='button';
+   poke.addEventListener('click',()=>{const reply=onPoke(lang);say(reply.text,'mex');onAnswer(reply);});
+   options.push(poke);
+  }
   samples.replaceChildren(...options);
  }
  function ask(value){
@@ -62,7 +70,7 @@ export function mountMexChat(host,{mode='duel',language='en',onAnswer=()=>{}}={}
  root.addEventListener('keydown',event=>{
   // Input, Enter and Escape must not reach duel controls or submission shortcuts.
   event.stopPropagation();
-  if(event.key==='Escape'){event.preventDefault();input.blur();}
+  if(event.key==='Escape'){event.preventDefault();if(onEscape)onEscape();else input.blur();}
  });
  form.addEventListener('submit',event=>{event.preventDefault();ask(input.value);input.focus();});
  localize();say(site?copy[lang].hello:copy[lang].helloDuel,'mex');

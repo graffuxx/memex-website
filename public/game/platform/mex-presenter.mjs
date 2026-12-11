@@ -1,3 +1,5 @@
+import {mexJokeLines} from './mex-banter.mjs?v=1';
+
 export const MEX_ART='/game/assets/mex/nebula.png';
 
 // Presentation uses the verified round outcome, not hand or board information.
@@ -6,11 +8,6 @@ const comments={
  loss:['That was experience. At least, that’s what I call it when I lose.','I’m already crossing my ghost fingers for the rematch.'],
  draw:['A draw. Even my eyes agree for once.','Equal scores. My favourite kind of maths.'],
 };
-const jokes=[
- ['Why was the blockade late?','It got stuck in traffic. Occupational hazard.'],
- ['What does a ghost do after a bad turn?','Goes invisible. I heard that from a friend.'],
- ['I decided to talk less.','I wrote a 48-page report about it.'],
-];
 const reactions={
  fed:['cheer','Crunchy. Was that a pixel or a comma?'],
  played:['cheer','You caught me! I was being educational.'],
@@ -21,7 +18,7 @@ const reactions={
 };
 export function mexReaction(name){return reactions[name]??null;}
 export function mexRoundComment(outcome,index=0){const lines=comments[outcome];return lines?.[index%lines.length]??'';}
-export function mexJoke(index=0){return jokes[index%jokes.length];}
+export const mexJoke=mexJokeLines;
 export function mexMoodFace(pet){
  if(!pet)return 'smile';
  if(pet.sleeping||pet.energy<35)return 'sleepy';

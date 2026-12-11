@@ -56,3 +56,13 @@
  .mex-tutorial-table{grid-column:1;grid-row:1;margin-top:0}
  .mex-tour-links{grid-column:1/-1;margin-top:3px}
 }
+.mex-tutorial-guide .mex-tutorial-pet{appearance:none;display:grid;place-items:center;min-height:44px;background:transparent;border:0;padding:0;cursor:pointer}
+.mex-tutorial-guide .mex-tutorial-pet .mex-portrait{--mex-width:84px;filter:drop-shadow(0 3px 7px #b069ef56)}
+.mex-tutorial-guide .mex-tutorial-pet:hover .mex-portrait{filter:drop-shadow(0 3px 9px #bd81f99c)}
+.mex-tutorial-options .mex-account-toggle{margin-top:8px;font-size:.81rem}
+.mex-tutorial-options .mex-line{margin:8px 0 0}
+@media(min-width:980px){
+ .mex-tutorial:has(.mex-tutorial-table) .mex-tutorial-pet{align-self:center}
+ .mex-tutorial-options{grid-column:2}
+}
+@media(max-width:640px){.mex-tutorial-guide .mex-tutorial-pet .mex-portrait{--mex-width:58px}}

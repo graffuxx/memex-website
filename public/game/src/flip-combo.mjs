@@ -28,7 +28,7 @@ export async function animateResolvedFlips(view, { board, last: { flips, side, r
   return flip(followUp.cell, 0, true);
 }
 
-export function bindFlipCombo(stage, svg, { audio, motion }) {
+export function bindFlipCombo(stage, svg, { audio, motion, onCombo }) {
   const layer = document.createElement('div');
   const caption = document.createElement('div');
   const label = document.createElement('strong');
@@ -89,6 +89,7 @@ export function bindFlipCombo(stage, svg, { audio, motion }) {
       caption.hidden = false;
       timer = setTimeout(clear, tier.duration);
       void audio.sayCombo(tier.id);
+      onCombo?.({count:cells.length,own:side===0,duration:tier.duration});
     },
     flash(tier, cell) {
       if (!animate()) return;

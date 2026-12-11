@@ -4,6 +4,8 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import GameCardFace from './GameCardFace';
 import MexPortrait from './MexPortrait';
 import MexChatPanel from './MexChatPanel';
+import {useMexTutorialComments} from './useMexTutorialComments';
+import {mexComboBanter,mexPoke} from '../../../public/game/platform/mex-banter.mjs';
 import {buildMexSpeech} from '../../../public/game/src/mex-performance.mjs';
 import {DEFINITIONS,getVariant,RARITIES} from '../../../public/game/platform/catalog.mjs';
 import {CELLS} from '../../../public/game/src/rules.mjs';
@@ -25,8 +27,10 @@ export default function MexTutorial(){
  const [selected,setSelected]=useState(false),[feedback,setFeedback]=useState('');
  const [flipped,setFlipped]=useState<string[]>([]),[boostedUid,setBoostedUid]=useState<string|null>(null);
  const heading=useRef<HTMLHeadingElement>(null);
- const [chat,setChat]=useState<{expression:string;line:string;scene:string;beat:number}|null>(null);
- const chatBeat=useRef(0),chatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [chat,setChat]=useState<{expression:string;line:string;scene:string;beat:number;poke?:boolean}|null>(null);
+ const [combo,setCombo]=useState<{expression:string;text:string}|null>(null);
+ const comments=useMexTutorialComments();
+ const pokeIndex=useRef(0),chatBeat=useRef(0),chatTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const lesson=MEX_LESSONS[step],scores=mexTutorialScore(game),hand=game.players[0].hand;
  const complete=stage==='complete';
 
@@ -34,9 +38,11 @@ export default function MexTutorial(){
  useEffect(()=>()=>{if(chatTimer.current)clearTimeout(chatTimer.current);},[]);
 
  function next(){
-  setFeedback('');setSelected(false);setFlipped([]);setBoostedUid(null);
+  setFeedback('');setSelected(false);setFlipped([]);setBoostedUid(null);setCombo(null);
   if(game.finished){setStage('complete');return;}
-  setGame(mexTutorialReply(game,step));setStep(step+1);setStage('place');
+  const reply=mexTutorialReply(game,step);
+  setGame(reply);setStep(step+1);setStage('place');
+  if(comments.enabled)setCombo(mexComboBanter(reply.last.flips.length,false,step));
  }
  function place(cell:string){
   if(stage!=='place')return;
@@ -44,6 +50,7 @@ export default function MexTutorial(){
   if(cell!==lesson.cell){setFeedback(cell===game.block?'That is the blockade. Place the card on the gold hex.':'Try the gold hex.');return;}
   const {plan,game:nextGame}=mexTutorialTurn(game,step,'you:'+step,cell);
   setGame(nextGame);setFlipped(plan.flips);setBoostedUid(lesson.ability?plan.card.uid:null);
+  if(comments.enabled)setCombo(mexComboBanter(nextGame.last.flips.length,true,step));
   setFeedback(lesson.result);setStage('result');
  }
  const title=stage==='intro'?'Learn to play with Mex':stage==='gesture'?'Rock, paper, scissors':stage==='start'?'You won the opening':complete?'Round won':lesson.title;
@@ -55,13 +62,26 @@ export default function MexTutorial(){
  const expression=complete?'cheer':stage==='start'?'angelic':stage==='gesture'&&feedback.startsWith('Scissors cuts')?'sarcastic':stage==='result'?'smile':'curious';
  const scene=stage+':'+step+':'+feedback;
  const chatHere=chat?.scene===scene?chat:null;
+ const activeCombo=comments.enabled&&!chatHere?combo:null;
+
+ function react(next:{expression:string;line:string;poke?:boolean}){
+  if(chatTimer.current)clearTimeout(chatTimer.current);
+  setChat({...next,scene,beat:++chatBeat.current});
+  chatTimer.current=setTimeout(()=>setChat(null),buildMexSpeech(next.line).duration+550);
+ }
 
  return <section className="portal-section top-space mex-tutorial" aria-labelledby="mex-tutorial-title">
   <div className="mex-tutorial-guide">
-   <MexPortrait expression={chatHere?.expression??expression} line={chatHere?.line??(feedback&&stage!=='result'?feedback:line)} beat={chatHere?.beat}/>
+   <button className="mex-tutorial-pet" type="button" aria-label="Poke Mex" onClick={()=>{
+    const poke=mexPoke(pokeIndex.current++);
+    react({expression:poke.expression,line:poke.text,poke:true});
+   }}>
+    <MexPortrait expression={chatHere?.expression??activeCombo?.expression??expression} line={chatHere?.line??activeCombo?.text??(feedback&&stage!=='result'?feedback:line)} beat={chatHere?.beat}/>
+   </button>
    <div>
     <h1 id="mex-tutorial-title" ref={heading} tabIndex={-1}>{title}</h1>
     <p>{line}</p>
+    {activeCombo&&<p className="mex-line" role="status">Mex: {activeCombo.text}</p>}
     {stage==='intro'&&<button className="button gold" type="button" onClick={()=>setStage('gesture')}>Start tutorial</button>}
     {stage==='gesture'&&<>
      <div className="mex-actions">{['Rock','Paper','Scissors'].map(gesture=><button type="button" className="button glass" key={gesture} onClick={()=>{if(gesture==='Rock'){setFeedback('');setStage('start');}else setFeedback(gesture==='Paper'?'Scissors cuts paper. Try rock.':'A tie. Try rock this time.');}}>{gesture}</button>)}</div>
@@ -75,14 +95,18 @@ export default function MexTutorial(){
    </div>
    <a className="player-quiet-link" href="/play">{complete?'Back to Play':'Exit tutorial'}</a>
   </div>
-  <details id="mex-tutorial-chat" className="mex-chat-disclosure">
-   <summary>Ask Mex</summary>
-   <MexChatPanel onAnswer={reply=>{
-    if(chatTimer.current)clearTimeout(chatTimer.current);
-    setChat({expression:reply.expression,line:reply.text,scene,beat:++chatBeat.current});
-    chatTimer.current=setTimeout(()=>setChat(null),buildMexSpeech(reply.text).duration+550);
-   }}/>
-  </details>
+  <div className="mex-tutorial-options">
+   <details id="mex-tutorial-chat" className="mex-chat-disclosure">
+    <summary>Ask Mex</summary>
+    <MexChatPanel onAnswer={reply=>react({expression:reply.expression,line:reply.text})}/>
+   </details>
+   <label className="mex-account-toggle"><input type="checkbox" checked={comments.enabled} disabled={comments.busy} onChange={event=>{
+    if(!event.target.checked)setCombo(null);
+    void comments.toggle(event.target.checked);
+   }}/> Spontaneous comments</label>
+   {comments.error&&<p role="status">{comments.error}</p>}
+   {chatHere?.poke&&<p className="mex-line" role="status">{chatHere.line}</p>}
+  </div>
 
   {(stage==='place'||stage==='result'||complete)&&<div className="mex-tutorial-table">
    <div className="mex-tutorial-score"><b>● You {scores[0]}</b><span>{complete?'Round complete':`Move ${step+1} of 4`}</span><b>◆ Mex {scores[1]}</b></div>

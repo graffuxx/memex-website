@@ -1,7 +1,7 @@
 import {bindHandPointerEnd,captureHandPointer,releaseHandPointer} from './hand-pointer.mjs';
 import {bindSignatureControls} from './signature-controls.mjs?v=hand-effects-46';
 import {edgeLabels,updateTwistControl} from './direction-controls.mjs';
-import {animateResolvedFlips,bindFlipCombo} from './flip-combo.mjs?v=two-buttons';
+import {animateResolvedFlips,bindFlipCombo} from './flip-combo.mjs?v=mex-pixel-v1';
 import {bindBoardCardPreview146} from './board-card-preview146.mjs?v=hand-effects-46';
 import {bindSeriesHud129} from './duel-hud129.mjs';
 import {printedValue126} from '../platform/card-ranks126.mjs';
@@ -14,7 +14,7 @@ import {SOLO_LEVELS84,soloOpponent84,localSolo84} from '../platform/solo84.mjs?v
 import {soloAction84} from './solo-ai84.mjs?v=hand-effects-46';
 import {attackWins} from '../platform/elements53.mjs?v=tie-break-63';
 import {connectAccountGame,leaveStoredAccount112,readOrUpdateMex} from '../platform/account-client50.mjs?v=mex-companion';
-import {bindDuelMex} from './mex-duel.mjs?v=mex-chat-v1';
+import {bindDuelMex} from './mex-duel.mjs?v=mex-pixel-v1';
 const mex=bindDuelMex(readOrUpdateMex);
 import {readPlayDeck,applyPortalDecks,defaultPlayDeck} from '../platform/deck-bridge.mjs?v=hand-effects-46';
 import {bindStartDuelDialog} from './start-duel-dialog18.mjs?v=arena-start-duel';
@@ -49,7 +49,7 @@ let soundWanted=!mutedTest;try{soundWanted=!mutedTest&&localStorage.getItem('due
 function renderSound(){const button=$('arenaSound');button.textContent=soundWanted?'♪ Ton an':'♪ Ton aus';button.setAttribute('aria-pressed',String(soundWanted));button.setAttribute('aria-label',soundWanted?'Spielton ausschalten':'Spielton einschalten');$('soundEnabled').checked=soundWanted;}
 const audio=createTableAudio({muted:mutedTest,onState:({available,running})=>{renderSound();$('soundStatus').textContent=!available?'Ton hier nicht verfügbar':soundWanted&&running?'Sounds & Ansagen aktiv':soundWanted?'Ton startet mit deiner ersten Eingabe':'Stumm';}});
 const ceremony=bindRoundCeremony($('roundPresentation'),{audio,onContinue:advanceRound});
-const flipCombo=bindFlipCombo(stage,svg,{audio,motion:()=>$('motion').checked});
+const flipCombo=bindFlipCombo(stage,svg,{audio,motion:()=>$('motion').checked,onCombo:event=>mex.combo(event)});
 bindTableMusic107(audio);audio.setAmbient($('ambientEnabled').checked);if(!mutedTest)void audio.preloadAnnouncements();
 if(mutedTest){$('arenaSound').disabled=true;$('soundEnabled').disabled=true;$('soundTest').disabled=true;}
 renderSound();

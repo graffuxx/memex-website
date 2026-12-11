@@ -1,3 +1,4 @@
+import {mexJokeLines} from './mex-banter.mjs?v=1';
 import {ALPHA_BOOSTER} from './alpha-booster36.mjs';
 import {ELEMENTS} from './elements53.mjs';
 
@@ -131,11 +132,6 @@ const order=['timer','controls','concede','opening','rewards','boosters','elemen
 const safeDuel=new Set(['timer','controls','concede','opening','rounds']);
 const elementKeys={feuer:'fire',wasser:'water',erde:'earth',luft:'air',sturm:'storm'};
 const elementDe={fire:'Feuer',water:'Wasser',earth:'Erde',air:'Luft',storm:'Sturm'};
-const jokes={
- en:['Why was the blockade late? It got stuck in traffic. Occupational hazard.','I decided to talk less. I wrote a 48-page report about it.','I tried to sit down once. Minor issue: no legs.'],
- de:['Warum kam die Blockade zu spät? Sie stand im Stau. Berufsrisiko.','Ich wollte weniger reden. Dazu hab ich einen 48-seitigen Bericht geschrieben.','Ich wollte mich hinsetzen. Kleines Problem: keine Beine.'],
-};
-
 export function mexChatSamples(mode,language='en'){
  if(mode!=='site')return language==='de'?['Wie lange dauert ein Zug?','Wie schalte ich den Ton aus?','Erzähl einen Witz.']:['How much time do I have per turn?','How do I mute the game?','Tell me a joke.'];
  return language==='de'?['Wie funktionieren Flips?','Wo baue ich ein Deck?','Erzähl einen Witz.']:['How do flips work?','Where do I build a deck?','Tell me a joke.'];
@@ -147,8 +143,8 @@ export function answerMexChat(question,{mode='duel',language='en',jokeIndex=0}={
  const hold=()=>result('fair-play',de?'Im Duell bin ich Maskottchen, nicht Coach. Ich verrate keine Züge und bewerte weder Kartenhand noch Spielfeld. Frag mich nach Timer, Ton oder einem Witz.':'During a duel I’m your mascot, not your coach. I don’t suggest moves or analyse hands or the board. Ask about the timer, sound or a joke.','sarcastic');
  if(!site&&tactical.test(q))return hold();
  if(/\b(witz\w*|joke\w*|make me laugh|mach mich lachen)\b/.test(q)){
-  const lines=jokes[lang],i=Number.isFinite(jokeIndex)?Math.abs(Math.trunc(jokeIndex)):0;
-  return result('joke',lines[i%lines.length],['laugh','sarcastic','angelic'][i%lines.length]);
+  const i=Number.isSafeInteger(jokeIndex)&&jokeIndex>=0?jokeIndex:0;
+  return result('joke',mexJokeLines(i,lang).join(' '),['laugh','sarcastic','angelic'][i%3]);
  }
  if(/^(hallo|hello|hey|hi|moin|servus|guten tag|guten abend)( mex)?$/.test(q)){
   return result('greeting',de?'Hey! Ich bin Mex. Frag mich was oder lass mich einen schlechten Witz erzählen.':'Hey! I’m Mex. Ask a question or make me tell a terrible joke.','delighted');
