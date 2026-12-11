@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { DISCORD_INVITE } from '@/lib/discord';
+import { TUTORIAL_PATH } from '@/lib/seo';
 import styles from './HeroSection.module.css';
 
 export default function HeroSection() {
@@ -40,12 +41,13 @@ export default function HeroSection() {
 
       <div className={styles.hero}>
         <h1><img src="/home/memex-logo.webp" alt="MemeX Duelverse" /></h1>
+        <p className={styles.heroDescription}>A free tactical browser card game. Win the touching edge. Flip the card.</p>
         <div className={styles.heroActions}>
           <a className={styles.play} href="/play">
             <span className={styles.playIcon} aria-hidden="true" />
             Play Alpha
           </a>
-          <a className={styles.tutorial} href="/play?mode=tutorial">
+          <a className={styles.tutorial} href={TUTORIAL_PATH}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.5 20 7v10l-8 4.5-8-4.5V7z" /><path d="M8.5 10v1.5m7-1.5v1.5M9 15q3 2 6 0" />
             </svg>
