@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import dynamic from 'next/dynamic';
 import MexPortrait from './MexPortrait';
 import {mexJokeLines,mexPoke} from '../../../public/game/platform/mex-banter.mjs';
@@ -9,12 +9,13 @@ import styles from './SiteMex.module.css';
 
 const MexChatPanel=dynamic(()=>import('./MexChatPanel'),{ssr:false});
 const key='duelverse.mex.site-hidden.v1';
+const greetedKey='duelverse.mex.site-greeted.v1';
 const copy={
  de:{open:'Mex anstupsen',hide:'Mex ausblenden',show:'Mex einblenden',close:'Schließen',poke:'Anstupsen',joke:'Witz erzählen',tutorial:'Tutorial spielen',chat:'Frag Mex'},
  en:{open:'Poke Mex',hide:'Hide Mex',show:'Show Mex',close:'Close',poke:'Poke',joke:'Tell a joke',tutorial:'Play the tutorial',chat:'Ask Mex'}
 };
 type Language=keyof typeof copy;
-type Face={expression:string;line:string;beat:number;caption:boolean};
+type Face={expression:string;line:string;beat:number;caption:boolean;greeting?:boolean};
 const rest:Face={expression:'smile',line:'',beat:0,caption:false};
 const idle=['wave','sideeye','sleepy','angelic'];
 
@@ -30,11 +31,21 @@ export default function WebsitePet({home=false}:{home?:boolean}){
   setLanguage(navigator.language?.toLowerCase().startsWith('de')?'de':'en');setHidden(saved);
   return()=>{if(reset.current)clearTimeout(reset.current);};
  },[]);
- function perform(expression:string,line='',caption=true,duration?:number){
+ const perform=useCallback((expression:string,line='',caption=true,duration?:number,greeting=false)=>{
   if(reset.current)clearTimeout(reset.current);
-  setFace({expression,line,caption,beat:++tick.current});
+  setFace({expression,line,caption,greeting,beat:++tick.current});
   reset.current=setTimeout(()=>{reset.current=null;setFace({...rest,beat:++tick.current});},duration??Math.max(1800,buildMexSpeech(line).duration+700));
- }
+ },[]);
+ useEffect(()=>{
+  if(hidden!==false||open)return;
+  try{if(sessionStorage.getItem(greetedKey)==='yes')return;}catch{}
+  const timer=setTimeout(()=>{
+   if(document.hidden||reset.current)return;
+   try{sessionStorage.setItem(greetedKey,'yes');}catch{}
+   perform('wave',language==='de'?'Guten Tag! 👋 Bereit für ein paar Flips?':'Hey there! 👋 Ready to flip some cards?',true,5700,true);
+  },850);
+  return()=>clearTimeout(timer);
+ },[hidden,open,language,perform]);
  useEffect(()=>{
   if(hidden!==false||open)return;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,7 +54,7 @@ export default function WebsitePet({home=false}:{home?:boolean}){
    perform(idle[antics.current++%idle.length],'',false,2700);
   },19000);
   return()=>clearInterval(interval);
- },[hidden,open]);
+ },[hidden,open,perform]);
  useEffect(()=>{
   if(!open)return;
   closeButton.current?.focus({preventScroll:true});
@@ -67,10 +78,11 @@ export default function WebsitePet({home=false}:{home?:boolean}){
   if(!next)perform('wave','',false);
  }
  if(hidden===null)return null;
- return <aside ref={root} className={styles.dock} data-home={home} aria-label="Mex" onKeyDown={e=>{if(e.key==='Escape'&&open){e.stopPropagation();close();}}}>
+ return <aside ref={root} className={styles.dock} data-site-mex-home={home} data-site-mex-visible={!hidden} aria-label="Mex" onKeyDown={e=>{if(e.key==='Escape'&&open){e.stopPropagation();close();}}}>
   {hidden?<button type="button" className={styles.restore} onClick={()=>toggle(false)} aria-label={t.show} title={t.show}>
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 2.5 20 7v10l-8 4.5-8-4.5V7z"/><path d="M8 10v2m8-2v2m-7 3q3 2 6 0"/></svg>
   </button>:<>
+   {!open&&face.greeting&&<p className={styles.greeting} role="status">{face.line}</p>}
    {open&&<section className={styles.panel} id="site-mex-panel" aria-label="Mex">
     <div className={styles.heading}>
      <span>Mex</span>

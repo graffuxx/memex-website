@@ -135,15 +135,19 @@
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-.heroActions .discord {
-  border-color: #aa82cf50;
-  background: #2c1c3ebd;
-  color: #f2e3ff;
-  font: 700 12px/1 Arial, sans-serif;
+.heroActions .tutorial {
+  border-color: #bf91f2ac;
+  background: linear-gradient(145deg, #503374, #2c1c49);
+  box-shadow: inset 0 1px #e3c9f440;
+  color: #fbf0ff;
+  font: 800 14px/1 Arial, sans-serif;
+  letter-spacing: .045em;
 }
-
-.discord span { color: #d4b2f2; font: 13px Arial, sans-serif; }
-.heroActions .discord:hover { background: #3a2752; color: #fff6ff; }
+.tutorial svg { width: 18px; height: 18px; color: #e6c6ff; flex: 0 0 auto; }
+.heroActions .tutorial:hover { background: linear-gradient(145deg, #64448e, #392357); border-color: #e2bcff; }
+.discord { margin-top: 5px; padding: 3px 4px; color: #e3c9fa; font: 700 11px/1.2 Arial, sans-serif; text-shadow: 0 2px 6px #100719; }
+.discord:hover { color: #fff6ff; text-decoration: underline; }
+.discord span { color: #d4b2f2; font: 12px Arial, sans-serif; }
 
 .headline {
   position: absolute;
@@ -254,4 +258,20 @@
 @media (prefers-reduced-motion: reduce) {
   .arenaVideo { display: none; }
   .home *, .home *::before, .home *::after { transition: none !important; }
+}
+
+
+/* Keep the homepage news link clear when the floating pet is visible. */
+:global(body):has(:global([data-site-mex-home="true"][data-site-mex-visible="true"])) .headline {
+  right: max(calc(var(--home-edge) + 56px), 126px);
+}
+@media (max-width: 680px) {
+  :global(body):has(:global([data-site-mex-home="true"][data-site-mex-visible="true"])) .headline {
+    right: 88px;
+    width: min(350px, calc(100% - 88px - var(--home-edge)));
+  }
+}
+@media (max-width: 370px) {
+  .heroActions { --action-inset: 10px; }
+  .heroActions .tutorial { font-size: 13px; }
 }

@@ -45,12 +45,18 @@ export default function HeroSection() {
             <span className={styles.playIcon} aria-hidden="true" />
             Play Alpha
           </a>
-          <a className={styles.discord} href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
-            Join Discord <span aria-hidden="true">↗</span>
+          <a className={styles.tutorial} href="/play?mode=tutorial">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2.5 20 7v10l-8 4.5-8-4.5V7z" /><path d="M8.5 10v1.5m7-1.5v1.5M9 15q3 2 6 0" />
+            </svg>
+            Play Tutorial
           </a>
         </div>
         <div className={styles.freeToPlay}>
           <p className={styles.freeToPlayTitle}>Free to play. <strong>Always.</strong></p>
+          <a className={styles.discord} href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
+            Join Discord <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </div>
 
@@ -68,7 +74,7 @@ export default function HeroSection() {
         <span className={styles.newsTag}><i aria-hidden="true" />Shop drop</span>
         <h2 id="home-news-title">New stickers.<br /> New faces.</h2>
         <p>Meet Loot Goblin, Panic Button and the animated portraits.</p>
-        <span className={styles.newsLink}>See what's new <span aria-hidden="true">→</span></span>
+        <span className={styles.newsLink}>See what&apos;s new <span aria-hidden="true">→</span></span>
       </a>
 
       <footer className={styles.legal}><a href="/impressum">Impressum</a></footer>
