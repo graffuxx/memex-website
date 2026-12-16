@@ -15,6 +15,7 @@ import {soloAction84} from './solo-ai84.mjs?v=hand-effects-46';
 import {attackWins} from '../platform/elements53.mjs?v=tie-break-63';
 import {connectAccountGame,leaveStoredAccount112,readOrUpdateMex} from '../platform/account-client50.mjs?v=mex-companion';
 import {bindDuelMex} from './mex-duel.mjs?v=mex-pixel-v1';
+import {recordFirstFlipDuelReady} from '../platform/first-flip-telemetry.mjs';
 const mex=bindDuelMex(readOrUpdateMex);
 import {readPlayDeck,applyPortalDecks,defaultPlayDeck} from '../platform/deck-bridge.mjs?v=hand-effects-46';
 import {bindStartDuelDialog} from './start-duel-dialog18.mjs?v=arena-start-duel';
@@ -277,6 +278,7 @@ async function reset({preserveSeries=false}={}){
  if(accountData){for(const step of accountData.steps){if(!await playAction(step.action,token,step.after)||token!==epoch)return;}game=accountData.state.game;}
  else if(game.turn===1){phase='opponent';notice=round===1?'Der Gegner hat den ersten Zug gewählt.':'Rückspiel: Der Gegner beginnt.';render();const response=opponentAction84(game);if(!await playAction(response,token)||token!==epoch)return;}
  busy=false;phase='idle';notice='';render();
+ if(isMatch()&&!practice)recordFirstFlipDuelReady();
 }
 
 function pointerCell(e){return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]')?.getAttribute('data-cell')??null;}
