@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import {SITE_NAME, SITE_ORIGIN} from '@/lib/seo';
+import {firstFlipBonusConfig} from '@/lib/firstFlipBonus';
 import FirstFlipChallenge from './FirstFlipChallenge';
 
 const path = '/challenge/first-flip';
@@ -21,5 +22,5 @@ export const metadata: Metadata = {
 };
 
 export default function FirstFlipChallengePage() {
-  return <FirstFlipChallenge />;
+  return <FirstFlipChallenge bonusEnabled={Boolean(firstFlipBonusConfig())} />;
 }

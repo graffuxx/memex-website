@@ -10,6 +10,7 @@ import {
 import {
   openFirstFlip, prepareFirstFlipDuel, recordFirstFlipMove,
 } from '../../../../public/game/platform/first-flip-telemetry.mjs';
+import {prepareFirstFlipSignup} from '@/lib/firstFlipSignup';
 import styles from './first-flip.module.css';
 
 function ChallengeCard({variantId}: {variantId: string}) {
@@ -20,12 +21,14 @@ function ChallengeCard({variantId}: {variantId: string}) {
   return <GameCardFace card={card} variant={variant} color={rarity.color} compact />;
 }
 
-export default function FirstFlipChallenge() {
+export default function FirstFlipChallenge({bonusEnabled}: {bonusEnabled: boolean}) {
   const [opening] = useState(startFirstFlipChallenge);
   const [result, setResult] = useState<ReturnType<typeof playFirstFlipChoice> | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const choiceRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
+  const bonusSession = useRef<string | null>(null);
+  const [signupState, setSignupState] = useState<'idle' | 'loading' | 'failed'>('idle');
 
   useEffect(openFirstFlip, []);
   useEffect(() => {
@@ -45,6 +48,20 @@ export default function FirstFlipChallenge() {
     if (result) return;
     setResult(playFirstFlipChoice(cell));
     recordFirstFlipMove();
+  }
+
+  async function openBonusSignup() {
+    if (!result || signupState === 'loading') return;
+    setSignupState('loading');
+    try {
+      bonusSession.current ??= crypto.randomUUID();
+      if (!await prepareFirstFlipSignup(result.plan.cell, bonusSession.current)) {
+        throw new Error('Bonus temporarily unavailable');
+      }
+      window.location.assign('/account/register?challenge=first-flip');
+    } catch {
+      setSignupState('failed');
+    }
   }
 
   return <section className={styles.challenge} aria-label="MemeX First Flip Challenge">
@@ -99,6 +116,15 @@ export default function FirstFlipChallenge() {
         <p>{comparison.flip
           ? `${comparison.attack.total} beats ${comparison.defend.total}. ${comparison.name} changes sides.`
           : `${comparison.attack.total} ties ${comparison.defend.total}. ${comparison.name} stays with Mex.`}</p>
+        {bonusEnabled && <div className={styles.bonus}>
+          <strong>3 free Alpha Boosters</strong>
+          <p>Extra packs for new players after email confirmation.</p>
+          <button type="button" className={styles.primary} onClick={openBonusSignup}
+            disabled={signupState === 'loading'}>
+            {signupState === 'loading' ? 'Preparing your bonus…' : 'Register for 3 free boosters'}
+          </button>
+          {signupState === 'failed' && <p role="status">The bonus is temporarily unavailable. Try again in a moment.</p>}
+        </div>}
         <div className={styles.actions}>
           <a className={styles.primary} href="/play?mode=ai-duel" onClick={prepareFirstFlipDuel}>Play a free AI duel</a>
           <button type="button" className={styles.secondary} onClick={() => {

@@ -197,3 +197,17 @@
 @media (prefers-reduced-motion: reduce) {
   .tile[data-flipped="true"] :global(.duelverse-card) { animation: none; }
 }
+
+.bonus {
+  margin-top: .9rem;
+  padding: .8rem;
+  border: 1px solid #80653f;
+  border-radius: 12px;
+  background: #312336;
+}
+.bonus strong {
+  color: var(--gold);
+  font: 800 1rem/1.2 system-ui, sans-serif;
+}
+.bonus p { margin: .25rem 0 .65rem; font-size: .86rem; }
+.bonus button:disabled { opacity: .7; cursor: wait; }

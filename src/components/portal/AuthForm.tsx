@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import './auth-confirmation109.css';
+import {readFirstFlipSignup} from '@/lib/firstFlipSignup';
 import {supabase,passwordRecovery106} from '@/lib/supabaseClient';
 import {referralCode95} from '../../../public/game/platform/quests95.mjs';
 import {authErrorMessage108,isAuthRateLimit108,isAuthTemporary108} from '../../../public/game/platform/auth-errors108.mjs';
@@ -28,13 +29,17 @@ export default function AuthForm({mode,confirmation=false}:{mode:Mode;confirmati
  const [resendSeconds,setResendSeconds]=useState(0);
  const [referral,setReferral]=useState<string|null>(null);
  const [inboxEmail,setInboxEmail]=useState('');
+ const [challengeBonus,setChallengeBonus]=useState(false);
  const [checkAgain,setCheckAgain]=useState(false);
  const [checking,setChecking]=useState(confirmation);
  const requestLock=useRef(false);
  const pendingConfirmationEmail=useRef('');
 
  useEffect(()=>{
-  if(mode==='register')setReferral(referralCode95(window.location.search));
+  if(mode==='register'){
+   setReferral(referralCode95(window.location.search));
+   setChallengeBonus(new URLSearchParams(location.search).get('challenge')==='first-flip' && Boolean(readFirstFlipSignup()));
+  }
   if(mode!=='register'&&mode!=='login')return;
   return bindSignupConfirmation109(supabase.auth,{getEmail:()=>pendingConfirmationEmail.current,onConfirmed:openPlayerArea});
  },[mode]);
@@ -117,6 +122,11 @@ export default function AuthForm({mode,confirmation=false}:{mode:Mode;confirmati
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   if(requestLock.current||checking)return;
+  const bonus=mode==='register'&&challengeBonus ? readFirstFlipSignup() : null;
+  if(mode==='register'&&challengeBonus&&!bonus){
+   setError('The bonus link expired. Open the challenge again to claim it.');
+   return;
+  }
   requestLock.current=true;
   setBusy(true);
   setError('');
@@ -139,7 +149,10 @@ export default function AuthForm({mode,confirmation=false}:{mode:Mode;confirmati
     pendingConfirmationEmail.current=target;
     const {data,error}=await supabase.auth.signUp({
      email:target,password,
-     options:{emailRedirectTo:signupRedirect109(window.location.origin),...(referral?{data:{duelverse_referral95:referral}}:{})}
+     options:{emailRedirectTo:signupRedirect109(window.location.origin),data:{
+      ...(referral ? {duelverse_referral95:referral} : {}),
+      ...(bonus ? {duelverse_first_flip_ticket:bonus.ticket} : {}),
+     }}
     });
     if(error)throw error;
     if(data.session){openPlayerArea();return;}
@@ -174,7 +187,7 @@ export default function AuthForm({mode,confirmation=false}:{mode:Mode;confirmati
   <span className="eyebrow">YOUR PLAYER ACCOUNT</span>
   <h1>{inboxEmail?'Check your inbox.':titles[mode]}</h1>
   {!inboxEmail&&!checking&&<p className="muted">
-   {mode==='register'?'Confirm your email for 10 free Alpha Boosters.':mode==='login'?'Sign in with your email to access your cards and decks.':'Use your account email to recover access.'}
+   {mode==='register'?(challengeBonus?'Confirm your email for 13 free Alpha Boosters, including 3 from First Flip.':'Confirm your email for 10 free Alpha Boosters.'):mode==='login'?'Sign in with your email to access your cards and decks.':'Use your account email to recover access.'}
   </p>}
   {referral&&!inboxEmail&&<p className="player-note">You followed a player invitation. Your inviter can see your quest progress, never your email.</p>}
   {checking&&<p className="auth-confirmation-check109" role="status">Checking your email confirmation…</p>}
